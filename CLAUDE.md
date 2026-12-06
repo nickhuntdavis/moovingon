@@ -50,9 +50,8 @@ and it has not been done since. Dad finishing one sets its `Completed at` and ad
 - New on screen: a reminder that was not on Dad's screen last time he looked (`Store.seenIds`) rises in, gets a
   sweep of light and a pulsing ring; reminder 1 gets a bigger, longer show with a heartbeat. It runs when the
   window gets focus (after unlock), never for his own reminders, and not the first time a list is shown.
-- Finishing one shows a celebration (`Celebration` in `Effects.kt`), one of 7 picked by weight
-  (`Celebration.Style`): gold stars 35% "Well done!", confetti 25%, fireworks 15% "Brilliant!", magic 10% "Magic!",
-  woodwork shavings 7% "Nailed it!", golden birds 5% "Wonderful!", bowling strike 3% "STRIKE!". About 3.5 seconds,
+- Finishing one shows a celebration (`Celebration` in `Effects.kt`), one of 12 picked by weight
+  (`Celebration.Style`, each visibly different): gold stars 25% "Well done!", confetti cannons 15% "Hooray!", balloons 12% "Up, up and away!", fireworks 10% "Brilliant!", beating heart 9% "Lovely!", bubbles 8% "Super!", magic 6% "Magic!", rainbow 5% "Marvellous!", woodwork shavings 4% "Nailed it!", rocket 3% "Blast off!", golden birds 2% "Wonderful!", bowling strike 1% "STRIKE!". About 3.5 seconds,
   then the panel closes by itself.
 - MISSION CRITICAL (`Prominence = critical`): always first (the API and the phone both put critical ones first),
   bright red, glowing, and the first one fills about three quarters of the reminder area. The API refuses to set it

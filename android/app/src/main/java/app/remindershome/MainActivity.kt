@@ -1028,8 +1028,8 @@ class MainActivity : Activity() {
     }
 
     /**
-     * The reward for finishing one: one of seven celebrations (gold stars, confetti, fireworks, magic, woodwork,
-     * birds, or a rare bowling strike) with its headline bouncing in. Closes by itself after about 3.5 seconds.
+     * The reward for finishing one: one of twelve celebrations (`Celebration.Style`, from common gold stars to a rare
+     * bowling strike) with its headline bouncing in. Closes by itself after about 3.5 seconds.
      */
     private fun showThanks(dialog: Dialog, panel: LinearLayout, reminder: Reminder) {
         panel.removeAllViews()

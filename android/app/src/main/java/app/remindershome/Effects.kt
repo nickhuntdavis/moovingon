@@ -28,28 +28,43 @@ private val CONFETTI = intArrayOf(
 private val MAGIC = intArrayOf(
     0xFFA78BFA.toInt(), 0xFFC4B5FD.toInt(), 0xFFF0ABFC.toInt(), 0xFFFFF3B0.toInt(), 0xFFFFFFFF.toInt(), 0xFF7DD3FC.toInt(),
 )
+private val BALLOONS = intArrayOf(
+    0xFFEF4444.toInt(), 0xFF3B82F6.toInt(), 0xFF22C55E.toInt(), 0xFFFACC15.toInt(), 0xFFEC4899.toInt(), 0xFFF97316.toInt(),
+    0xFF8B5CF6.toInt(),
+)
+private val HEARTS = intArrayOf(0xFFF43F5E.toInt(), 0xFFFB7185.toInt(), 0xFFFDA4AF.toInt(), 0xFFEC4899.toInt(), 0xFFFFFFFF.toInt())
+private val RAINBOW = intArrayOf(
+    0xFFEF4444.toInt(), 0xFFF97316.toInt(), 0xFFFACC15.toInt(), 0xFF22C55E.toInt(), 0xFF3B82F6.toInt(), 0xFF6366F1.toInt(),
+    0xFFA855F7.toInt(),
+)
+private val FLAME = intArrayOf(0xFFFFF3B0.toInt(), 0xFFFACC15.toInt(), 0xFFFB923C.toInt(), 0xFFEF4444.toInt())
 private val WOOD = intArrayOf(
     0xFFC8915A.toInt(), 0xFFA0673A.toInt(), 0xFFE0B67A.toInt(), 0xFF8B5A2B.toInt(), 0xFFF1D3A1.toInt(),
 )
 
 /**
- * The "done" celebrations. One of seven is picked at random each time, some much rarer than others, so
+ * The "done" celebrations. One of twelve is picked at random each time, some much rarer than others, so
  * finishing a reminder stays a small surprise. [centreY] is where the tick is, as a share of the view's height.
  */
 class Celebration(context: Context, private val centreY: Float = 0.3f, val style: Style = pick()) : View(context) {
 
     enum class Style(val weight: Int, val headline: String) {
-        STARS(35, "Well done!"),
-        CONFETTI(25, "Well done!"),
-        FIREWORKS(15, "Brilliant!"),
-        MAGIC(10, "Magic!"),
-        WOODWORK(7, "Nailed it!"),
-        BIRDS(5, "Wonderful!"),
-        STRIKE(3, "STRIKE!"),
+        STARS(25, "Well done!"),         // gold stars bursting from the tick, a turning sunburst behind
+        CONFETTI(15, "Hooray!"),         // two confetti cannons firing from the bottom corners
+        BALLOONS(12, "Up, up and away!"), // coloured balloons on strings floating up past the tick
+        FIREWORKS(10, "Brilliant!"),     // rockets rising and bursting in rings of colour
+        HEARTS(9, "Lovely!"),            // a big beating heart, small hearts drifting up from it
+        BUBBLES(8, "Super!"),            // soap bubbles rising, wobbling and popping
+        MAGIC(6, "Magic!"),              // a violet glow and three spiralling arms of sparkles
+        RAINBOW(5, "Marvellous!"),       // a rainbow painting itself across the sky, a cloud at each end
+        WOODWORK(4, "Nailed it!"),       // curly wood shavings and sawdust spraying sideways
+        ROCKET(3, "Blast off!"),         // a rocket launching from the bottom on a trail of fire
+        BIRDS(2, "Wonderful!"),          // a flock of golden birds flying up and away
+        STRIKE(1, "STRIKE!"),            // a bowling ball knocking ten pins flying
     }
 
     companion object {
-        /** Stars 35%, confetti 25%, fireworks 15%, magic 10%, woodwork 7%, birds 5%, bowling strike 3%. */
+        /** The weights add up to 100, so each is a percentage: stars 25% down to the bowling strike at 1%. */
         fun pick(): Style {
             var roll = Random.nextInt(Style.values().sumOf { it.weight })
             for (style in Style.values()) {
@@ -60,7 +75,7 @@ class Celebration(context: Context, private val centreY: Float = 0.3f, val style
         }
     }
 
-    private enum class Kind { STAR, DOT, RECT, SHAVING, BIRD, PIN }
+    private enum class Kind { STAR, DOT, RECT, SHAVING, BIRD, PIN, BALLOON, HEART, BUBBLE }
 
     private class Bit(
         val kind: Kind, var x: Float, var y: Float, var vx: Float, var vy: Float,
@@ -73,6 +88,7 @@ class Celebration(context: Context, private val centreY: Float = 0.3f, val style
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val rayPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val starPath = Path()
+    private val heartPath = Path()
     private val shape = Path()
     private val d = resources.displayMetrics.density
     private var start = 0L
@@ -91,6 +107,13 @@ class Celebration(context: Context, private val centreY: Float = 0.3f, val style
             if (i == 0) starPath.moveTo(r * cos(a), r * sin(a)) else starPath.lineTo(r * cos(a), r * sin(a))
         }
         starPath.close()
+        // A heart one unit across, its point at the bottom.
+        heartPath.moveTo(0f, 0.45f)
+        heartPath.cubicTo(-0.55f, 0.05f, -0.6f, -0.45f, -0.25f, -0.45f)
+        heartPath.cubicTo(-0.1f, -0.45f, 0f, -0.35f, 0f, -0.25f)
+        heartPath.cubicTo(0f, -0.35f, 0.1f, -0.45f, 0.25f, -0.45f)
+        heartPath.cubicTo(0.6f, -0.45f, 0.55f, 0.05f, 0f, 0.45f)
+        heartPath.close()
     }
 
     override fun onAttachedToWindow() {
@@ -128,15 +151,64 @@ class Celebration(context: Context, private val centreY: Float = 0.3f, val style
                 once(1, age > 450) { goldBurst(now, cx, cy, 45, 650f) }
             }
             Style.CONFETTI -> {
-                // A short pop from the tick, then confetti raining down over the whole panel.
+                // Two cannons in the bottom corners fire confetti up and inwards, twice; it then flutters down.
+                val volley = { count: Int ->
+                    repeat(count) {
+                        val left = it % 2 == 0
+                        val a = if (left) -PI / 2 + rnd(0.15f, 0.65f) else -PI / 2 - rnd(0.15f, 0.65f)
+                        add(Kind.RECT, if (left) 0f else w, h, a, d * rnd(900f, 1500f), d * rnd(6f, 11f),
+                            CONFETTI[Random.nextInt(CONFETTI.size)], now, life = 3000L, gravity = 0.55f, drag = 1.6f)
+                    }
+                }
+                once(0, true) { volley(70) }
+                once(1, age > 500) { volley(50) }
+            }
+            Style.BALLOONS -> {
+                // Balloons on strings drift up from below the panel, swaying, in two waves.
+                val wave = { count: Int ->
+                    repeat(count) {
+                        bits += Bit(Kind.BALLOON, rnd(0.06f, 0.94f) * w, h + rnd(0.05f, 0.3f) * h, 0f, -d * rnd(230f, 330f),
+                            rnd(-12f, 12f), 0f, d * rnd(22f, 32f), BALLOONS[Random.nextInt(BALLOONS.size)], now, 3500L,
+                            rnd(0f, 10f), gravity = 0f, drag = 0f)
+                    }
+                }
+                once(0, true) { wave(9) }
+                once(1, age > 600) { wave(7) }
+            }
+            Style.HEARTS -> if (age < 1700 && Random.nextFloat() < 0.6f) {
+                // Hearts float up out of the big heart, slowly, swaying.
+                add(Kind.HEART, cx + rnd(-30f, 30f) * d, cy, -PI / 2 + rnd(-0.7f, 0.7f), d * rnd(120f, 260f), d * rnd(12f, 26f),
+                    HEARTS[Random.nextInt(HEARTS.size)], now, life = 2000L, gravity = -0.08f, drag = 0.5f, spin = rnd(-40f, 40f))
+            }
+            Style.BUBBLES -> if (age < 1900 && Random.nextFloat() < 0.5f) {
+                // Bubbles rise from the bottom of the panel and pop at different heights.
+                bits += Bit(Kind.BUBBLE, rnd(0.05f, 0.95f) * w, h + d * 30f, 0f, -d * rnd(200f, 380f), 0f, 0f,
+                    d * rnd(14f, 40f), MAGIC[Random.nextInt(MAGIC.size)], now, 900L + Random.nextLong(1700L),
+                    rnd(0f, 10f), gravity = 0f, drag = 0f)
+            }
+            Style.RAINBOW -> {
+                // Sparkles shower off the end of the rainbow as it is painted, then a puff at each cloud.
+                if (age in 100..1000) {
+                    val sweep = (age - 100) / 900.0 * PI
+                    val r = w * 0.4f
+                    add(Kind.STAR, cx - (cos(sweep) * r).toFloat(), cy + w * 0.12f - (sin(sweep) * r).toFloat(),
+                        -PI / 2 + rnd(-1.2f, 1.2f), d * rnd(80f, 220f), d * rnd(4f, 8f), GOLDS[Random.nextInt(GOLDS.size)], now,
+                        life = 1200L, gravity = 0.4f)
+                }
+                once(0, age > 1000) { goldBurst(now, cx, cy - w * 0.15f, 30, 420f) }
+            }
+            Style.ROCKET -> {
+                val (rx, ry) = rocketAt(age, cx)
+                // Smoke on the launch pad, then fire pouring out of the tail all the way up.
                 once(0, true) {
-                    repeat(40) { add(Kind.RECT, cx, cy, -PI / 2 + rnd(-1.2f, 1.2f), d * rnd(300f, 800f), d * rnd(6f, 10f),
-                        CONFETTI[Random.nextInt(CONFETTI.size)], now, gravity = 0.5f) }
+                    repeat(30) { add(Kind.DOT, cx, h - d * 10f, PI + rnd(0f, PI.toFloat()), d * rnd(80f, 300f), d * rnd(10f, 22f),
+                        0x99CBD5E1.toInt(), now, life = 1600L, gravity = -0.05f, drag = 1.5f) }
                 }
-                if (age < 1600 && Random.nextFloat() < 0.9f) repeat(2) {
-                    add(Kind.RECT, rnd(0f, w), -d * 10f, PI / 2 + rnd(-0.3f, 0.3f), d * rnd(80f, 200f), d * rnd(6f, 10f),
-                        CONFETTI[Random.nextInt(CONFETTI.size)], now, life = 2600L, gravity = 0.12f, drag = 0.2f)
+                if (age < 1700) repeat(3) {
+                    add(Kind.DOT, rx + rnd(-4f, 4f) * d, ry + d * 34f, PI / 2 + rnd(-0.35f, 0.35f), d * rnd(150f, 420f),
+                        d * rnd(4f, 10f), FLAME[Random.nextInt(FLAME.size)], now, life = 550L, gravity = 0.2f, drag = 1.2f)
                 }
+                once(1, age > 1500) { goldBurst(now, cx, h * 0.18f, 60, 700f) }
             }
             Style.FIREWORKS -> shells.forEachIndexed { i, shell ->
                 once(i, age >= shell[0]) {
@@ -205,7 +277,11 @@ class Celebration(context: Context, private val centreY: Float = 0.3f, val style
         val cy = height * centreY
         spawn(now, age, cx, cy)
 
-        if (style == Style.STARS || style == Style.STRIKE || style == Style.MAGIC) drawRays(canvas, age, cx, cy)
+        if (style == Style.STARS) drawRays(canvas, age, cx, cy)
+        if (style == Style.MAGIC) drawGlow(canvas, age, cx, cy, 0xFFA78BFA.toInt())
+        if (style == Style.HEARTS) drawBigHeart(canvas, age, cx, cy)
+        if (style == Style.RAINBOW) drawRainbow(canvas, age, cx, cy)
+        if (style == Style.ROCKET && age < 1800) drawRocket(canvas, age, cx)
         if (style == Style.FIREWORKS) shells.forEach { shell ->
             // The rocket's trail rising to where it bursts.
             val t = (age - (shell[0] - 350f)) / 350f
@@ -237,6 +313,8 @@ class Celebration(context: Context, private val centreY: Float = 0.3f, val style
             b.vy += gravity * b.gravity * dt
             b.vx *= 1f - b.drag * dt
             if (b.kind == Kind.RECT) b.vx += sin(t / 180f + b.twinkle) * d * 40f * dt  // confetti flutters
+            val sway = if (b.kind == Kind.BALLOON || b.kind == Kind.BUBBLE || b.kind == Kind.HEART)
+                sin(t / 350f + b.twinkle) * d * 18f else 0f
             b.x += b.vx * dt
             b.y += b.vy * dt
             b.angle += b.spin * dt
@@ -245,7 +323,7 @@ class Celebration(context: Context, private val centreY: Float = 0.3f, val style
             paint.color = b.colour
             paint.alpha = (255 * fade * sparkle).toInt().coerceIn(0, 255)
             canvas.save()
-            canvas.translate(b.x, b.y)
+            canvas.translate(b.x + sway, b.y)
             when (b.kind) {
                 Kind.STAR -> { canvas.rotate(b.angle); canvas.scale(b.size, b.size); canvas.drawPath(starPath, paint) }
                 Kind.DOT -> canvas.drawCircle(0f, 0f, b.size / 2f, paint)
@@ -270,6 +348,9 @@ class Celebration(context: Context, private val centreY: Float = 0.3f, val style
                     canvas.drawPath(shape, stroke)
                 }
                 Kind.PIN -> { canvas.rotate(b.angle); drawPin(canvas, b.size, paint.alpha) }
+                Kind.BALLOON -> drawBalloon(canvas, b.size, b.colour, paint.alpha, b.angle + sin(t / 350f + b.twinkle) * 8f)
+                Kind.HEART -> { canvas.rotate(b.angle); canvas.scale(b.size, b.size); canvas.drawPath(heartPath, paint) }
+                Kind.BUBBLE -> drawBubble(canvas, b.size, b.colour, (b.life - t).toFloat())
             }
             canvas.restore()
         }
@@ -294,6 +375,120 @@ class Celebration(context: Context, private val centreY: Float = 0.3f, val style
         val oval = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
         for (i in 0 until 14) canvas.drawArc(oval, i * (360f / 14), 360f / 28, true, rayPaint)
         canvas.restore()
+    }
+
+    /** A soft pulsing glow of [colour] behind the tick. */
+    private fun drawGlow(canvas: Canvas, age: Long, cx: Float, cy: Float, colour: Int) {
+        val alpha = if (age > 2600) (1f - (age - 2600) / 600f).coerceAtLeast(0f) else (age / 300f).coerceAtMost(1f)
+        if (alpha <= 0f) return
+        val radius = width * (0.45f + 0.08f * sin(age / 160f))
+        val glow = (colour and 0x00FFFFFF) or 0x88000000.toInt()
+        rayPaint.shader = android.graphics.RadialGradient(cx, cy, radius, glow, colour and 0x00FFFFFF, Shader.TileMode.CLAMP)
+        rayPaint.alpha = (alpha * 255).toInt()
+        canvas.drawCircle(cx, cy, radius, rayPaint)
+    }
+
+    /** A big heart behind the tick, beating twice a second. */
+    private fun drawBigHeart(canvas: Canvas, age: Long, cx: Float, cy: Float) {
+        val alpha = if (age > 2600) (1f - (age - 2600) / 600f).coerceAtLeast(0f) else (age / 250f).coerceAtMost(1f)
+        if (alpha <= 0f) return
+        val phase = (age % 500) / 500f
+        val beat = if (phase < 0.15f) phase / 0.15f else if (phase < 0.4f) 1f - (phase - 0.15f) / 0.25f else 0f
+        val size = d * 150f * (1f + 0.12f * beat)
+        paint.color = 0xFFF43F5E.toInt(); paint.alpha = (150 * alpha).toInt()
+        canvas.save(); canvas.translate(cx, cy); canvas.scale(size, size); canvas.drawPath(heartPath, paint); canvas.restore()
+    }
+
+    /** A rainbow painting itself from left to right, with a white cloud at each end. */
+    private fun drawRainbow(canvas: Canvas, age: Long, cx: Float, cy: Float) {
+        val alpha = if (age > 2700) (1f - (age - 2700) / 500f).coerceAtLeast(0f) else 1f
+        if (alpha <= 0f) return
+        val sweep = 180f * ((age - 100) / 900f).coerceIn(0f, 1f)
+        val baseY = cy + width * 0.12f
+        val band = d * 9f
+        stroke.strokeCap = Paint.Cap.BUTT
+        RAINBOW.forEachIndexed { i, colour ->
+            val r = width * 0.4f - i * band
+            stroke.color = colour; stroke.alpha = (230 * alpha).toInt(); stroke.strokeWidth = band + 1f
+            canvas.drawArc(RectF(cx - r, baseY - r, cx + r, baseY + r), 180f, sweep, false, stroke)
+        }
+        stroke.strokeCap = Paint.Cap.ROUND
+        val inner = width * 0.4f - RAINBOW.size * band / 2f
+        val clouds = if (sweep >= 180f) listOf(-1f, 1f) else listOf(-1f)
+        paint.color = 0xFFFFFFFF.toInt(); paint.alpha = (255 * alpha).toInt()
+        for (side in clouds) {
+            val x = cx + side * inner
+            canvas.drawCircle(x - d * 16f, baseY, d * 13f, paint)
+            canvas.drawCircle(x, baseY - d * 8f, d * 18f, paint)
+            canvas.drawCircle(x + d * 17f, baseY, d * 12f, paint)
+            canvas.drawRect(x - d * 16f, baseY, x + d * 17f, baseY + d * 12f, paint)
+        }
+    }
+
+    /** Where the rocket's nose is: waiting a moment on the pad, then speeding up and out of the top. */
+    private fun rocketAt(age: Long, cx: Float): Pair<Float, Float> {
+        val t = ((age - 250) / 1400f).coerceIn(0f, 1f)
+        val start = height - d * 70f
+        return Pair(cx + sin(age / 90f) * d * 1.5f, start - (start + d * 120f) * t * t)
+    }
+
+    /** A white rocket with a red nose, fins and a round window. */
+    private fun drawRocket(canvas: Canvas, age: Long, cx: Float) {
+        val (x, y) = rocketAt(age, cx)
+        val u = d * 2f
+        canvas.save()
+        canvas.translate(x, y)
+        paint.alpha = 255
+        paint.color = 0xFFEF4444.toInt()
+        shape.reset(); shape.moveTo(-9 * u, 12 * u); shape.lineTo(-14 * u, 20 * u); shape.lineTo(-9 * u, 18 * u); shape.close()
+        shape.moveTo(9 * u, 12 * u); shape.lineTo(14 * u, 20 * u); shape.lineTo(9 * u, 18 * u); shape.close()
+        canvas.drawPath(shape, paint)                                                // fins
+        paint.color = 0xFFF3F4F6.toInt()
+        canvas.drawRoundRect(RectF(-7 * u, -6 * u, 7 * u, 17 * u), 5 * u, 5 * u, paint) // body
+        paint.color = 0xFFEF4444.toInt()
+        shape.reset(); shape.moveTo(-7 * u, -4 * u); shape.quadTo(0f, -18 * u, 7 * u, -4 * u); shape.close()
+        canvas.drawPath(shape, paint)                                                // nose
+        paint.color = 0xFF60A5FA.toInt(); canvas.drawCircle(0f, 3 * u, 3.2f * u, paint)
+        stroke.color = 0xFF94A3B8.toInt(); stroke.alpha = 255; stroke.strokeWidth = u
+        canvas.drawCircle(0f, 3 * u, 3.2f * u, stroke)                               // window
+        canvas.restore()
+    }
+
+    /** A balloon with a shine, a knot and a wavy string. */
+    private fun drawBalloon(canvas: Canvas, size: Float, colour: Int, alpha: Int, tilt: Float) {
+        canvas.rotate(tilt)
+        stroke.color = 0xFFE5E7EB.toInt(); stroke.alpha = alpha / 2; stroke.strokeWidth = d * 1.2f
+        shape.reset(); shape.moveTo(0f, size * 0.62f)
+        shape.cubicTo(size * 0.2f, size * 0.95f, -size * 0.2f, size * 1.25f, size * 0.05f, size * 1.6f)
+        canvas.drawPath(shape, stroke)
+        paint.color = colour; paint.alpha = alpha
+        canvas.drawOval(RectF(-size * 0.45f, -size * 0.6f, size * 0.45f, size * 0.55f), paint)
+        shape.reset(); shape.moveTo(0f, size * 0.5f); shape.lineTo(-size * 0.09f, size * 0.64f); shape.lineTo(size * 0.09f, size * 0.64f)
+        shape.close(); canvas.drawPath(shape, paint)
+        paint.color = 0xFFFFFFFF.toInt(); paint.alpha = alpha * 2 / 5
+        canvas.drawOval(RectF(-size * 0.3f, -size * 0.45f, -size * 0.1f, -size * 0.15f), paint)
+    }
+
+    /** A see-through bubble with a coloured rim and a shine; in its last moment it pops into a ring and droplets. */
+    private fun drawBubble(canvas: Canvas, size: Float, colour: Int, left: Float) {
+        val r = size / 2f
+        if (left < 160f) {
+            val pop = 1f - left / 160f
+            stroke.color = 0xFFFFFFFF.toInt(); stroke.alpha = (200 * (1f - pop)).toInt(); stroke.strokeWidth = d * 1.5f
+            canvas.drawCircle(0f, 0f, r * (1f + pop * 0.8f), stroke)
+            paint.color = 0xFFFFFFFF.toInt(); paint.alpha = stroke.alpha
+            for (k in 0 until 6) {
+                val a = k * PI / 3
+                canvas.drawCircle((cos(a) * r * (1.2f + pop)).toFloat(), (sin(a) * r * (1.2f + pop)).toFloat(), d * 1.5f, paint)
+            }
+            return
+        }
+        paint.color = colour; paint.alpha = 40
+        canvas.drawCircle(0f, 0f, r, paint)
+        stroke.color = colour; stroke.alpha = 190; stroke.strokeWidth = d * 1.6f
+        canvas.drawCircle(0f, 0f, r, stroke)
+        stroke.color = 0xFFFFFFFF.toInt(); stroke.alpha = 210; stroke.strokeWidth = d * 2f
+        canvas.drawArc(RectF(-r * 0.65f, -r * 0.65f, r * 0.65f, r * 0.65f), 200f, 60f, false, stroke)
     }
 
     /** A white bowling pin with a red stripe, centred on the canvas origin. */
