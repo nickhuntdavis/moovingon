@@ -43,6 +43,10 @@ column is ignored). Rows are read in pages of 200.
 - Light or dark (Settings "Light or dark": Light, Dark or Same as the phone, `Store.theme`). Colours come from
   `Palette` (dark = Dad's graphite; light = warm off-white "morning paper"). Dad's app is always dark.
 - "Search Google" stays: it opens her browser, the app itself sends nothing.
+- Look: look 2, "Morning paper" (Nick's pick), in light and dark: a large thin clock, the day's name in its colour on
+  the right with "afternoon · 6 December" under it, a fine line; reminder 1 ("FIRST THING") and 2 as soft panels
+  washed with their colour (`Palette.tint`); 3 to 7 as numbered lines with fine rules (`buildPaper`); the app row with
+  no panel behind it and a dashed violet circle "+" (`Palette.accent`).
 - Design: the "Mum's Reminders Home: 5 looks" canvas (the five first ideas, and the light and dark screens that were built).
 
 ## How the pieces talk

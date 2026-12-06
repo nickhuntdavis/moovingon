@@ -48,6 +48,19 @@ object Palette {
     val quiet get() = pick(0xFFA9AFBA, 0xFF4A4740)
     val chevron get() = pick(0xFF5B616D, 0xFFA39E92)
     val amber get() = pick(0xFFF6C445, 0xFFE0A800)
+    /** Mum's accent (her "+" and links): violet, deeper on the light background. */
+    val accent get() = pick(0xFFA78BFA, 0xFF6D4BD8)
+    /** Mum's numbers beside reminders 3 to 7. */
+    val number get() = pick(0xFF5B616D, 0xFF9A958A)
+
+    /** A soft wash of [colour] over the screen's card colour: Mum's reminders 1 and 2 ("morning paper"). */
+    fun tint(colour: Int): Int {
+        val base = if (light) 0xFFFFFFFF.toInt() else 0xFF17191E.toInt()
+        val amount = if (light) 0.24f else 0.2f
+        fun mix(shift: Int) = ((colour shr shift and 0xFF) * amount + (base shr shift and 0xFF) * (1 - amount)).toInt()
+        return (0xFF shl 24) or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+    }
+
     /** The shade over a background photo, top to bottom, so the words stay readable. */
     val shade get() = if (light) intArrayOf(0x99F6F3EC.toInt(), 0x66F6F3EC, 0x99F6F3EC.toInt(), 0xEBF6F3EC.toInt())
         else intArrayOf(0x8C0D0E11.toInt(), 0x590D0E11, 0x8C0D0E11.toInt(), 0xEB0D0E11.toInt())

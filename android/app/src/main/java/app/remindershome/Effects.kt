@@ -588,7 +588,7 @@ class Wear(
     private val glint = Paint(shade).apply {
         color = if (onColour) 0x80FFFFFF.toInt() else 0x61FFFFFF; strokeWidth = 1f * density
     }
-    private val chip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0D0E11.toInt() }
+    private val chip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.bg }  // the screen shows through
     private val grime = Paint().apply { color = Color.BLACK }
     private val clip = Path()
     private val cracks = Path()

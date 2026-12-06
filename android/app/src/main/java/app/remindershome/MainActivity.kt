@@ -82,6 +82,8 @@ class MainActivity : Activity() {
     /** Mum's app: all local, her own reminders only, a light or dark look and a photo at the top. */
     private val mum by lazy { Edition.isMum(this) }
     private var shownTheme = false
+    /** Mum's header only: "afternoon · 6 December" under the day's name. */
+    private var partLine: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
     private var sheet: Dialog? = null
@@ -173,7 +175,7 @@ class MainActivity : Activity() {
         searchBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = rounded(SURFACE, LINE, 24f)
+            background = rounded(SURFACE, LINE, if (mum) 14f else 24f)
             setPadding(dp(18), 0, dp(18), 0)
             isClickable = true
             setOnClickListener { openDrawer(focusSearch = true) }
@@ -193,7 +195,8 @@ class MainActivity : Activity() {
 
         dock = GridLayout(this).apply {
             columnCount = DOCK_COLUMNS
-            background = rounded(SURFACE, LINE, 24f)
+            // Mum's app row sits straight on the page, with no panel behind it.
+            background = if (mum) null else rounded(SURFACE, LINE, 24f)
             setPadding(dp(4), dp(10), dp(4), dp(10))
         }
         val dockParams = LinearLayout.LayoutParams(
@@ -348,6 +351,7 @@ class MainActivity : Activity() {
      * on one line (the day in its own colour, the same every week), and the date under it.
      */
     private fun buildHeader(): View {
+        if (mum) return buildPaperHeader()
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             // Baseline alignment: the bottom of the date sits on the same line as the bottom of the time.
@@ -393,6 +397,54 @@ class MainActivity : Activity() {
         return box
     }
 
+    /**
+     * Mum's header ("morning paper", look 2): a large, thin clock on the left; on the right the day's name in its
+     * colour with "afternoon · 6 December" under it; a fine line underneath.
+     */
+    private fun buildPaperHeader(): View {
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            setPadding(dp(2), 0, dp(2), dp(14))
+        }
+        box.addView(TextClock(this).apply {
+            format12Hour = "h:mm"
+            format24Hour = "HH:mm"
+            textSize = 64f
+            letterSpacing = -0.05f
+            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+            includeFontPadding = false
+            maxLines = 1
+            setTextColor(TEXT)
+        })
+        val words = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+        }
+        dayLine = TextView(this).apply {
+            textSize = 17f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            gravity = Gravity.END
+            maxLines = 1
+        }
+        words.addView(dayLine)
+        partLine = TextView(this).apply {
+            textSize = 14f
+            gravity = Gravity.END
+            setTextColor(MUTED)
+            maxLines = 1
+            setAutoSizeTextTypeUniformWithConfiguration(10, 14, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
+        words.addView(partLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(20)))
+        box.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also { it.leftMargin = dp(12) })
+        column.addView(box)
+        column.addView(View(this).apply { setBackgroundColor(LINE) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+        updatePartOfDay()
+        return column
+    }
+
     /** Each day of the week always has the same colour, so the colour itself says what day it is. */
     private fun dayColour(day: Int): Int = when (day) {
         java.util.Calendar.MONDAY -> 0xFF60A5FA     // blue
@@ -414,6 +466,13 @@ class MainActivity : Activity() {
         }
         val now = java.util.Calendar.getInstance()
         val day = java.text.SimpleDateFormat("EEEE", Locale.getDefault()).format(now.time)
+        partLine?.let { part2 ->
+            // Mum's header: the day's name alone, then "afternoon · 6 December" under it.
+            dayLine.text = day
+            dayLine.setTextColor(Palette.dayText(dayColour(now.get(java.util.Calendar.DAY_OF_WEEK))))
+            part2.text = "$part · " + java.text.SimpleDateFormat("d MMMM", Locale.getDefault()).format(now.time)
+            return
+        }
         val line = android.text.SpannableString("$day $part")
         line.setSpan(android.text.style.ForegroundColorSpan(Palette.dayText(dayColour(now.get(java.util.Calendar.DAY_OF_WEEK)))),
             0, day.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -607,9 +666,14 @@ class MainActivity : Activity() {
                 val params = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 )
-                params.bottomMargin = dp(if (reminder.prominence == "critical") 12 else 6)
+                params.bottomMargin = dp(when {
+                    reminder.prominence == "critical" -> 12
+                    mum -> if (index < 2) 10 else 0
+                    else -> 6
+                })
                 val card = when {
                     reminder.prominence == "critical" -> buildCritical(reminder, takeOver = index == 0)
+                    mum -> buildPaper(reminder, sizeFor(index), last = index == reminders.lastIndex)
                     else -> buildCard(reminder, sizeFor(index), isNew = reminder.id == newTop)
                 }
                 cardViews[reminder.id] = card
@@ -862,6 +926,79 @@ class MainActivity : Activity() {
         val chosen = try { LocalDate.parse(reminder.showFrom) } catch (e: Exception) { null }
         val start = if (chosen != null && chosen.isAfter(added)) chosen else added
         return java.time.temporal.ChronoUnit.DAYS.between(start, LocalDate.now(zone)).toInt().coerceIn(0, Wear.MAX_DAYS)
+    }
+
+    /**
+     * Mum's reminders ("morning paper", look 2). 1 and 2: soft panels washed with their colour (1 the day's, 2 the
+     * day three on), the words in ink. 3 to 7: numbered lines with a fine rule between, 3 and 4 a little larger.
+     */
+    private fun buildPaper(reminder: Reminder, size: String, last: Boolean): View {
+        val short = shortLine(reminder)
+        if (size.startsWith("big")) {
+            val first = size == "big"
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                isClickable = true
+                setOnClickListener { openReminder(reminder) }
+                background = rounded(Palette.tint(bigColour(size)), null, if (first) 18f else 16f)
+                if (first) setPadding(dp(18), dp(16), dp(18), dp(18)) else setPadding(dp(18), dp(14), dp(18), dp(15))
+            }
+            if (first) card.addView(TextView(this).apply {
+                text = "FIRST THING"
+                textSize = 11f
+                typeface = Typeface.create(medium, Typeface.BOLD)
+                letterSpacing = 0.12f
+                setTextColor(Palette.dayText(bigColour(size)))
+                setPadding(0, 0, 0, dp(6))
+            })
+            card.addView(TextView(this).apply {
+                text = reminder.text
+                textSize = if (first) 24f else 19f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                letterSpacing = -0.01f
+                setLineSpacing(0f, 1.08f)
+                setTextColor(TEXT)
+            })
+            if (short.isNotEmpty()) card.addView(TextView(this).apply {
+                text = short
+                textSize = if (first) 14f else 13f
+                setTextColor(BODY)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(4), 0, 0)
+            })
+            wear(card, reminder, if (first) 18f else 16f, onColour = true)
+            return card
+        }
+        val bigger = size == "normal"
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            setOnClickListener { openReminder(reminder) }
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            isBaselineAligned = true
+            setPadding(dp(2), dp(if (bigger) 12 else 10), dp(2), dp(if (bigger) 12 else 10))
+        }
+        row.addView(TextView(this).apply {
+            text = (list.childCount + 1).toString()
+            textSize = 12f
+            setTextColor(Palette.number)
+        }, LinearLayout.LayoutParams(dp(26), ViewGroup.LayoutParams.WRAP_CONTENT))
+        row.addView(TextView(this).apply {
+            text = reminder.text
+            textSize = if (bigger) 16f else 14f
+            typeface = if (bigger) Typeface.create("sans-serif-medium", Typeface.BOLD) else regular
+            setTextColor(TEXT)
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        column.addView(row)
+        if (!last) column.addView(View(this).apply { setBackgroundColor(LINE) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+        wear(column, reminder, 0f, onColour = Palette.light)
+        return column
     }
 
     /** [isNew]: reminder 1 is new to Dad, so it turns white with a NEW badge until he opens it. */
@@ -1474,10 +1611,12 @@ class MainActivity : Activity() {
             }
             add.addView(ImageView(this).apply {
                 setImageResource(R.drawable.ic_plus)
-                imageTintList = ColorStateList.valueOf(AMBER)
+                // Dad's: a dashed amber square. Mum's: a dashed violet circle.
+                val edge = if (mum) Palette.accent else AMBER
+                imageTintList = ColorStateList.valueOf(edge)
                 background = GradientDrawable().apply {
-                    setColor(TILE); cornerRadius = dpf(15f)
-                    setStroke(dp(2), AMBER, dpf(4f), dpf(3f))
+                    if (mum) shape = GradientDrawable.OVAL else { setColor(TILE); cornerRadius = dpf(15f) }
+                    setStroke(dp(2), edge, dpf(4f), dpf(3f))
                 }
                 setPadding(dp(10), dp(10), dp(10), dp(10))
             }, LinearLayout.LayoutParams(dp(40), dp(40)))
