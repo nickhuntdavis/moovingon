@@ -240,6 +240,23 @@ function nextPosition(all) {
   return all.reduce((max, r) => Math.max(max, r.position), 0) + 1;
 }
 
+// Where a new family reminder goes: 'top' (it becomes reminder 1), 'middle' (the middle of what is on his
+// screen now) or 'bottom' (after everything, the old behaviour and the default).
+function positionFor(place, all, now) {
+  const active = all.filter((r) => r.status === 'active').sort((a, b) => a.position - b.position);
+  if (place === 'top' && active.length) return active[0].position - 1;
+  if (place === 'middle') {
+    const shown = active.filter((r) => isDue(r, now)).slice(0, MAX_ON_SCREEN);
+    if (shown.length) {
+      const at = Math.max(1, Math.floor(shown.length / 2));
+      const before = shown[at - 1].position;
+      const after = at < shown.length ? shown[at].position : before + 1;
+      return (before + after) / 2;
+    }
+  }
+  return nextPosition(all);
+}
+
 exports.handler = async (event) => {
   try {
     for (const name of ['BASEROW_TOKEN', 'BASEROW_TABLE_ID', 'FAMILY_PASSWORD', 'DEVICE_KEY']) {
@@ -365,7 +382,7 @@ exports.handler = async (event) => {
           Detail: String(body.detail || '').trim(),
           Image: cleanImage(body.image),
           Prominence: PROMINENCES.includes(body.prominence) ? body.prominence : 'normal',
-          Position: String(nextPosition(all)),
+          Position: String(positionFor(body.place, all, new Date())),
           Status: 'active',
           'Added by': String(body.addedBy || '').trim(),
           'Created at': new Date().toISOString(),
@@ -419,4 +436,4 @@ exports.handler = async (event) => {
 };
 
 // For tests only.
-exports._test = { phoneFor, parseRepeat, cleanRepeat, isDue, lastOccurrence, nextOccurrence, local };
+exports._test = { positionFor, phoneFor, parseRepeat, cleanRepeat, isDue, lastOccurrence, nextOccurrence, local };

@@ -114,9 +114,10 @@ class Api(private val site: String, private val password: String) {
         return Listing(items, json.optInt("maxOnScreen", 7), json.optString("today"))
     }
 
-    fun add(text: String, detail: String, image: String, addedBy: String, repeat: String = "") {
+    /** [place]: "top", "middle" or "bottom" of Dad's screen. */
+    fun add(text: String, detail: String, image: String, addedBy: String, repeat: String = "", place: String = "bottom") {
         call("POST", "/reminders", JSONObject().put("text", text).put("detail", detail)
-            .put("image", image).put("addedBy", addedBy).put("repeat", repeat))
+            .put("image", image).put("addedBy", addedBy).put("repeat", repeat).put("place", place))
     }
 
     fun change(id: Int, fields: JSONObject) {

@@ -102,13 +102,19 @@
       <label>Photo (optional: shown on his home screen when it is reminder 1, and always when he opens it)</label>
       <div class="preview" id="newPreview"><img id="newPreviewImg" alt=""><button type="button" id="newPhotoRemove">Remove</button></div>
       <label class="pick" id="newPick"><input type="file" id="newPhoto" accept="image/*">Choose a photo</label>
+      <label for="newPlace">Where on his screen</label>
+      <select id="newPlace" style="width:100%;margin-bottom:12px">
+        <option value="top">Top (reminder 1, large)</option>
+        <option value="middle">Middle</option>
+        <option value="bottom" selected>Bottom</option>
+      </select>
       <label>Repeat</label>
       <div id="newRepeat"></div>
       <button class="primary" type="submit">Add to his screen</button>
     </form>
 
     <h2>On his screen now</h2>
-    <p class="note">Order sets size: 1 is large, 2 to 4 medium, 5 to 7 small. New reminders go to the end. Use Up and Down to change the order.</p>
+    <p class="note">Order sets size: 1 is large, 2 to 4 medium, 5 to 7 small. New reminders go where you choose (top, middle or bottom). Use Up and Down to change the order.</p>
     <div id="onScreen"></div>
 
     <div id="waitingWrap" class="hidden">
@@ -457,9 +463,11 @@ $('addForm').addEventListener('submit', (e) => {
       detail: $('newDetail').value,
       image,
       repeat: newRepeat.value(),
+      place: $('newPlace').value,
       addedBy: localStorage.getItem('who') || '',
     });
     newRepeat.reset();
+    $('newPlace').value = 'bottom';
     $('newText').value = '';
     $('newDetail').value = '';
     clearNewPhoto();

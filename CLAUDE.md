@@ -33,6 +33,8 @@ and it has not been done since. Dad finishing one sets its `Completed at` and ad
 
 - Phone: `GET /api/device/reminders`, `POST /api/device/reminders` (Dad's own: `text`, `top`, `createdAt`; added by "Dad";
   a repeat of the same text by Dad within 24 hours is ignored, so retries never double up) and `POST /api/device/complete`, header `X-Device-Key`.
+- New family reminders take `place`: `top` (becomes reminder 1), `middle` (middle of what is on his screen now) or
+  `bottom` (default, after everything). The family page and app ask "Where on his screen" when adding.
 - Family page and family app: `GET/POST /api/family/reminders`, `PATCH /api/family/reminders/:id`, `POST /api/family/upload`, header `X-Family-Password`.
   Android's HTTP client cannot send PATCH, so the family app sends POST with `X-HTTP-Method-Override: PATCH`, which the API accepts.
 - Photos: the family page shrinks them to 1600 px JPEG, the API stores them with Baserow's file upload and saves

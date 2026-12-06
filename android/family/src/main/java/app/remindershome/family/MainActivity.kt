@@ -75,6 +75,9 @@ class MainActivity : Activity() {
     private var maxOnScreen = 7
     private var today = ""
     private var newRepeat = ""
+    /** Where a new reminder goes on Dad's screen: "top", "middle" or "bottom". */
+    private var newPlace = "bottom"
+    private val placeButtons = mutableMapOf<String, TextView>()
     private var newPhoto: ByteArray? = null
     private var photoFor: Item? = null
     private var busy = false
@@ -298,8 +301,34 @@ class MainActivity : Activity() {
             chooseRepeat(newRepeat) { newRepeat = it; newRepeatButton.text = "Repeat: " + repeatText(it).lowercase(Locale.UK) }
         }
         box.addView(newRepeatButton, gap(box, 10))
-        box.addView(button("Add to his screen", primary = true) { addReminder() }, gap(box, 10))
+
+        // Top, middle or bottom of his screen: three buttons, the chosen one in amber.
+        box.addView(TextView(this).apply {
+            text = "Where on his screen"
+            textSize = 13f
+            setTextColor(SOFT)
+        }, gap(box, 14))
+        val places = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((place, label) in listOf("top" to "Top", "middle" to "Middle", "bottom" to "Bottom")) {
+            val choice = button(label, primary = false) { setPlace(place) }
+            placeButtons[place] = choice
+            places.addView(choice, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).also {
+                if (place != "top") it.leftMargin = dp(8)
+            })
+        }
+        box.addView(places, gap(box, 8))
+        setPlace("bottom")
+        box.addView(button("Add to his screen", primary = true) { addReminder() }, gap(box, 14))
         return box
+    }
+
+    private fun setPlace(place: String) {
+        newPlace = place
+        for ((key, view) in placeButtons) {
+            val on = key == place
+            view.setTextColor(if (on) AMBER_INK else INK)
+            view.background = if (on) rounded(AMBER, null, 18) else rounded(TILE, null, 18)
+        }
     }
 
     private fun setNewPhoto(bytes: ByteArray?) {
@@ -321,12 +350,15 @@ class MainActivity : Activity() {
         val detail = newDetail.text.toString().trim()
         val photo = newPhoto
         val repeat = newRepeat
-        act("Added. It is on the end of the list.") { api ->
+        val place = newPlace
+        val where = when (place) { "top" -> "at the top"; "middle" -> "in the middle"; else -> "at the bottom" }
+        act("Added $where.") { api ->
             val image = if (photo == null) "" else api.upload(Base64.encodeToString(photo, Base64.NO_WRAP))
-            api.add(words, detail, image, settings.name, repeat)
+            api.add(words, detail, image, settings.name, repeat, place)
             main.post {
                 newText.setText(""); newDetail.setText(""); setNewPhoto(null)
                 newRepeat = ""; newRepeatButton.text = "Repeat: doesn't repeat"
+                setPlace("bottom")
             }
         }
     }
