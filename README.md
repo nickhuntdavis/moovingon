@@ -46,7 +46,7 @@ A home screen for Dad's Android phone that shows up to 4 reminders set by the fa
 - Only 4 reminders show. Extra ones wait in a queue and appear when a slot frees up.
 - **Family menu on the phone:** hold the date or clock at the top of the home screen for 5 seconds (all apps, choose dock apps, refresh, connection setup, choose home app, phone settings).
 - The first line of a reminder's extra detail shows on the card. The rest shows when he taps it.
-- **All apps:** swipe up anywhere on the home screen, or tap the search bar. Swipe down to close.
+- **All apps:** swipe up anywhere on the home screen, or tap the search bar. Swipe down from the top to go back home. The 4 apps he has used most lately are shown first.
 - **Search** finds apps first, then phone settings, then contacts (it asks permission the first time), then offers a Google search. Enter opens the top result.
 - **Photos on reminders:** add one when creating a reminder, or with "Add photo" on an existing one. It shows large on his screen and is kept on the phone for offline use.
 - **Background photo:** on the phone, hold an empty part of the home screen and choose "Choose a photo" (or search "Background photo"). It stays on the phone only.

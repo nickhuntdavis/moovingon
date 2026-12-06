@@ -732,7 +732,10 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
                 isClickable = true
-                setOnClickListener { open(Intent(app.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                setOnClickListener {
+                    app.key?.let { store.recordLaunch(it) }
+                    open(Intent(app.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
                 setOnLongClickListener { favouriteMenu(app); true }
             }
             cell.addView(ImageView(this).apply {

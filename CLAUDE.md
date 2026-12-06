@@ -79,7 +79,11 @@ cp app/build/outputs/apk/release/app-release.apk ../web/reminders-home.apk
   All apps ("Add to favourites"). The first change turns the default set into a stored list (`Store.dockApps`);
   `NO_FAVOURITES` marks a deliberately empty dock.
 - Swipe up anywhere on the home screen (or tap the search bar) opens All apps (`DrawerActivity`): a 4-column
-  grid with a search box. Swipe down at the top closes it. Search order is fixed: apps, then a hand-made list
+  grid with a search box, with a "Recently used" row of 4 above it. Swipe down closes it whenever the visible
+  list is at its top (searching too). Swipes are detected in `SwipeLayout.dispatchTouchEvent`, before child
+  lists can claim the touch: do not move this back to `onInterceptTouchEvent`, where lists block it.
+- Recently used: the app counts launches from the dock, All apps and search (`Store.recordLaunch`); older
+  launches fade (half weight after 3 days). Stored on the phone only. It also orders app search results. Search order is fixed: apps, then a hand-made list
   of settings shortcuts (Android has no public settings search), then contacts (asks for READ_CONTACTS the
   first time), then "Search Google". Enter opens the first result.
 - Reminder photos: shown as a banner on big and normal cards (not quiet ones) and large in the panel. The phone

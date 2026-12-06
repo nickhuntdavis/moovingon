@@ -79,6 +79,8 @@ class DrawerActivity : Activity() {
     private lateinit var grid: GridView
     private lateinit var results: ListView
     private lateinit var allLabel: View
+    private lateinit var recentBox: LinearLayout
+    private lateinit var recentRow: LinearLayout
     private var apps: List<App> = emptyList()
     private var rows: List<Row> = emptyList()
     private val main = Handler(Looper.getMainLooper())
@@ -139,6 +141,28 @@ class DrawerActivity : Activity() {
 
         root.addView(buildSearchField())
 
+        // Recently used: up to 4 apps he has opened lately, above the full list.
+        recentBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            addView(TextView(context).apply {
+                text = "RECENTLY USED"
+                textSize = 12f
+                typeface = medium
+                letterSpacing = 0.14f
+                setTextColor(D_MUTED)
+                setPadding(dp(4), dp(18), dp(4), dp(14))
+            })
+        }
+        recentRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 0, 0, dp(18))
+        }
+        recentBox.addView(recentRow)
+        recentBox.addView(View(this).apply { setBackgroundColor(D_LINE) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+        root.addView(recentBox)
+
         allLabel = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(4), dp(18), dp(4), dp(14))
@@ -170,7 +194,11 @@ class DrawerActivity : Activity() {
             setOnItemClickListener { _, _, position, _ -> launch(apps[position]) }
             setOnItemLongClickListener { _, _, position, _ -> appMenu(apps[position]); true }
         }
-        root.canSwipe = { search.text.isEmpty() && !grid.canScrollVertically(-1) }
+        // Swipe down closes All apps whenever the visible list is at its top, even mid-search.
+        root.canSwipe = {
+            val list: View = if (results.visibility == View.VISIBLE) results else grid
+            !list.canScrollVertically(-1)
+        }
         results = ListView(this).apply {
             divider = null
             selector = rounded(Color.TRANSPARENT, 0)
@@ -291,12 +319,42 @@ class DrawerActivity : Activity() {
                 if (isFinishing || isDestroyed) return@post
                 apps = list
                 gridAdapter.notifyDataSetChanged()
+                showRecent()
                 runSearch(search.text.toString().trim())
             }
         }
     }
 
-    private fun launch(app: App) = open(app.intent)
+    override fun onResume() {
+        super.onResume()
+        if (apps.isNotEmpty()) showRecent()
+    }
+
+    private fun launch(app: App) {
+        store.recordLaunch(app.key)
+        open(app.intent)
+    }
+
+    private fun showRecent() {
+        val usage = store.usage()
+        val recent = apps.filter { (usage[it.key] ?: 0.0) > 0.05 }
+            .sortedByDescending { usage[it.key] }
+            .take(4)
+        recentRow.removeAllViews()
+        for (app in recent) {
+            val cell = gridAdapter.getView(apps.indexOf(app), null, recentRow)
+            cell.isClickable = true
+            cell.setOnClickListener { launch(app) }
+            cell.setOnLongClickListener { appMenu(app); true }
+            recentRow.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        // Keep 4 equal columns, lined up with the grid below, even with fewer recent apps.
+        repeat(4 - recent.size) {
+            recentRow.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
+        }
+        val searching = search.text.isNotEmpty()
+        recentBox.visibility = if (recent.isEmpty() || searching) View.GONE else View.VISIBLE
+    }
 
     private fun appMenu(app: App) {
         val key = app.key
@@ -361,6 +419,7 @@ class DrawerActivity : Activity() {
         val empty = query.isEmpty()
         grid.visibility = if (empty) View.VISIBLE else View.GONE
         allLabel.visibility = if (empty) View.VISIBLE else View.GONE
+        if (empty) showRecent() else recentBox.visibility = View.GONE
         results.visibility = if (empty) View.GONE else View.VISIBLE
         if (empty) return
 
@@ -376,7 +435,10 @@ class DrawerActivity : Activity() {
                 else -> return@mapNotNull null
             }
             rank to app
-        }.sortedBy { it.first }.map { it.second }
+        }.let { found ->
+            val usage = store.usage()
+            found.sortedWith(compareBy({ it.first }, { -(usage[it.second.key] ?: 0.0) })).map { it.second }
+        }
         val settingMatches = settings.filter {
             it.label.lowercase().contains(q) || it.words.split(' ').any { w -> w.startsWith(q) }
         }.take(5)
@@ -570,41 +632,71 @@ class DrawerActivity : Activity() {
     }
 }
 
-/** A column that reports a vertical swipe (up or down) when [canSwipe] allows it. */
+/**
+ * A column that reports a vertical swipe (up or down) when [canSwipe] allows it, and a still long press.
+ * It watches touches in dispatchTouchEvent, before any child sees them: a scrolling list inside would
+ * otherwise claim the finger after a few pixels and the swipe would never be noticed.
+ */
 class SwipeLayout(context: android.content.Context, private val upward: Boolean) : LinearLayout(context) {
     var onSwipe: (() -> Unit)? = null
     var canSwipe: () -> Boolean = { true }
     /** Called after a still, long press, with the screen position. */
     var onLongPress: ((Float, Float) -> Unit)? = null
+
+    private val density = resources.displayMetrics.density
     private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private val distance = 70 * density      // a slow, deliberate swipe
+    private val flickDistance = 36 * density // or a short, quick flick
+    private var startX = 0f
+    private var startY = 0f
+    private var startTime = 0L
+    private var allowed = false
+    private var fired = false
     private var rawX = 0f
     private var rawY = 0f
     private val longPress = Runnable { onLongPress?.invoke(rawX, rawY) }
-    private var startX = 0f
-    private var startY = 0f
-    private var fired = false
-    private val threshold = 90 * resources.displayMetrics.density
 
-    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                startX = event.x; startY = event.y; fired = false
+                startX = event.x; startY = event.y; startTime = event.eventTime
                 rawX = event.rawX; rawY = event.rawY
+                fired = false
+                // Decided at the start: a list scrolled part-way keeps the gesture for itself.
+                allowed = canSwipe()
                 if (onLongPress != null) postDelayed(longPress, 700)
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
             MotionEvent.ACTION_MOVE -> {
-                if (Math.abs(event.x - startX) > slop || Math.abs(event.y - startY) > slop) removeCallbacks(longPress)
-                val dy = if (upward) startY - event.y else event.y - startY
+                if (fired) return true
                 val dx = event.x - startX
-                if (!fired && dy > threshold && dy > Math.abs(dx) * 1.5f && canSwipe()) {
-                    fired = true
-                    removeCallbacks(longPress)
-                    onSwipe?.invoke()
-                    return true
-                }
+                val dy = if (upward) startY - event.y else event.y - startY
+                if (Math.abs(dx) > slop || Math.abs(event.y - startY) > slop) removeCallbacks(longPress)
+                if (allowed && dy > distance && dy > Math.abs(dx) * 1.3f) return fire(event)
+            }
+            MotionEvent.ACTION_UP -> {
+                removeCallbacks(longPress)
+                if (fired) return true
+                val dx = event.x - startX
+                val dy = if (upward) startY - event.y else event.y - startY
+                val quick = event.eventTime - startTime < 300
+                if (allowed && quick && dy > flickDistance && dy > Math.abs(dx) * 1.3f) return fire(event)
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longPress)
+                if (fired) return true
             }
         }
-        return false
+        return super.dispatchTouchEvent(event)
+    }
+
+    /** Tells the children the touch is over, then reports the swipe. */
+    private fun fire(event: MotionEvent): Boolean {
+        fired = true
+        removeCallbacks(longPress)
+        val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+        super.dispatchTouchEvent(cancel)
+        cancel.recycle()
+        onSwipe?.invoke()
+        return true
     }
 }

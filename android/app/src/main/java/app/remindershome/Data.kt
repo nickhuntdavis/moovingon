@@ -55,6 +55,41 @@ class Store(context: Context) {
         get() = (prefs.getString("dockApps", "") ?: "").split("\n").filter { it.isNotBlank() }
         set(value) = prefs.edit().putString("dockApps", value.joinToString("\n")).apply()
 
+    /**
+     * How much each app ("package/activity") has been used lately. Each launch adds 1, and older launches
+     * count for less: a launch 3 days ago is worth half. Kept on the phone only.
+     */
+    @Synchronized
+    fun recordLaunch(key: String) {
+        val now = System.currentTimeMillis()
+        val all = JSONObject(prefs.getString("usage", "{}") ?: "{}")
+        val old = all.optJSONObject(key)
+        val score = if (old == null) 0.0 else decay(old.optDouble("score", 0.0), old.optLong("at", now), now)
+        all.put(key, JSONObject().put("score", score + 1).put("at", now))
+        // Keep the list small: drop the 60 least used.
+        if (all.length() > 120) {
+            val keys = all.keys().asSequence().toList()
+            keys.sortedBy { decay(all.getJSONObject(it).optDouble("score"), all.getJSONObject(it).optLong("at"), now) }
+                .take(60).forEach { all.remove(it) }
+        }
+        prefs.edit().putString("usage", all.toString()).apply()
+    }
+
+    /** Apps by recent use, most used first. */
+    fun usage(): Map<String, Double> {
+        val now = System.currentTimeMillis()
+        val all = JSONObject(prefs.getString("usage", "{}") ?: "{}")
+        return all.keys().asSequence().associateWith {
+            val o = all.getJSONObject(it)
+            decay(o.optDouble("score", 0.0), o.optLong("at", now), now)
+        }
+    }
+
+    private fun decay(score: Double, at: Long, now: Long): Double {
+        val days = (now - at).coerceAtLeast(0L) / 86_400_000.0
+        return score * Math.pow(0.5, days / 3.0)
+    }
+
     /** Completions not yet confirmed by the server: reminder id -> time he completed it. */
     var pending: Map<Int, String>
         get() {
