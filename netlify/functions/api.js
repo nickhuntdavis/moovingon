@@ -110,7 +110,9 @@ exports.handler = async (event) => {
         return json(200, {
           reminders: active
             .slice(0, MAX_ON_SCREEN)
-            .map(({ id, text, detail, prominence }) => ({ id, text, detail, prominence })),
+            .map(({ id, text, detail, prominence, addedBy, createdAt }) => ({
+              id, text, detail, prominence, addedBy, createdAt,
+            })),
         });
       }
       if (method === 'POST' && path === '/device/complete') {

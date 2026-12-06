@@ -36,7 +36,7 @@ Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `
 - Offline: the phone shows the last list. Completions are stored on the phone and sent later. The list is
   only replaced after every stored completion has reached the server, so a finished reminder never reappears.
 - The API only completes a reminder whose status is `active`, so a late retry cannot undo a family "Put back".
-- Back does nothing on the home screen. The family menu is hidden behind a 5-second hold on the date.
+- Back does nothing on the home screen. The family menu is hidden behind a 5-second hold on the date and clock.
 - The site address and device key are typed into the app on first run. Nothing secret is compiled into the APK.
 
 ## Build and test
@@ -64,12 +64,16 @@ cp app/build/outputs/apk/release/app-release.apk ../web/reminders-home.apk
 
 ## Design
 
-- The visual design is being refined on a Claude design canvas ("Reminders Home launcher") before it is
-  copied into `android/`. The agreed direction: dark, modern, smaller text, no "Done?" button on the cards,
-  tap a reminder to open a bottom sheet with full detail and the hold-to-confirm control, and a dock of
-  10 app icons (two rows of 5).
-- The Android code still has the first design (light theme, "Done?" buttons, 4 fixed apps: Phone,
-  WhatsApp, Camera, Photos) until Nick says to apply the new one.
+- The design is agreed on a Claude design canvas ("Reminders Home launcher") and copied into `android/`
+  by hand. Change the canvas first, then the code, so the two stay in step.
+- Current design: dark (graphite `#0D0E11`, amber `#F6C445` for "big" reminders, green `#34D399` for done),
+  large clock, reminder cards with no button (tap opens a bottom sheet with the full detail, who added it
+  and when, "Not yet, keep it" and the hold-to-confirm control), and a dock of up to 10 apps in two rows of 5.
+- The card subtitle is the first line of `Detail`. The sheet shows all of it.
+- The dock uses a default set (Phone, WhatsApp, Messages, Camera, Photos, Contacts, Clock, Maps, Weather,
+  Music), skipping any not installed. The family can choose their own from the hidden menu ("Choose dock apps").
+- The phone uses the system sans-serif font. The canvas uses Inter and Space Grotesk, which are not bundled.
+- Setup and the app list use a light theme (`FamilyTheme`). They are for the family, not Dad.
 - Do not spend time on accessibility audits (WCAG, contrast, aria) unless Nick asks.
 
 ## Conventions

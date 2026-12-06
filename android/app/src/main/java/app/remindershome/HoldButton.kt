@@ -21,39 +21,38 @@ import android.view.animation.LinearInterpolator
 class HoldButton(context: Context) : View(context) {
     var holdMillis = 3000L
     var onHeld: (() -> Unit)? = null
-    var idleLabel = "Yes, it is done"
-    var idleHint = "Press and hold here"
+    var idleLabel = "Hold to mark as done"
+    var holdingLabel = "Keep holding…"
 
     private var progress = 0f
     private var fired = false
     private var animator: ValueAnimator? = null
     private val density = resources.displayMetrics.density
-    private val scaled = resources.displayMetrics.scaledDensity
     private val radius = 18 * density
     private val rect = RectF()
     private val clip = Path()
 
-    private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE3EFE8.toInt() }
-    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1F6F4A.toInt() }
+    private val green = 0xFF34D399.toInt()
+    private val dark = 0xFF0D0E11.toInt()
+
+    private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = green }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF1F6F4A.toInt(); style = Paint.Style.STROKE; strokeWidth = 3 * density
+        color = green; style = Paint.Style.STROKE; strokeWidth = 1.5f * density
     }
     private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER; textSize = 24 * scaled; typeface = Typeface.DEFAULT_BOLD
-    }
-    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER; textSize = 18 * scaled
+        textAlign = Paint.Align.CENTER
+        textSize = 16 * resources.displayMetrics.scaledDensity
+        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val height = (110 * density).toInt()
+        val height = (56 * density).toInt()
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), resolveSize(height, heightMeasureSpec))
     }
 
     override fun onDraw(canvas: Canvas) {
         val inset = borderPaint.strokeWidth / 2
         rect.set(inset, inset, width - inset, height - inset)
-        canvas.drawRoundRect(rect, radius, radius, basePaint)
 
         clip.reset()
         clip.addRoundRect(rect, radius, radius, Path.Direction.CW)
@@ -63,15 +62,10 @@ class HoldButton(context: Context) : View(context) {
         canvas.restore()
         canvas.drawRoundRect(rect, radius, radius, borderPaint)
 
-        val holding = progress > 0f
-        val textColor = if (progress > 0.5f) 0xFFFFFFFF.toInt() else 0xFF14402B.toInt()
-        labelPaint.color = textColor
-        hintPaint.color = textColor
-        val label = if (holding) "Keep holding…" else idleLabel
-        val hint = if (holding) "Let go if it is not done" else idleHint
-        val centre = width / 2f
-        canvas.drawText(label, centre, height / 2f - 4 * density, labelPaint)
-        canvas.drawText(hint, centre, height / 2f + 26 * density, hintPaint)
+        labelPaint.color = if (progress > 0.45f) dark else green
+        val label = if (progress > 0f) holdingLabel else idleLabel
+        val baseline = height / 2f - (labelPaint.descent() + labelPaint.ascent()) / 2
+        canvas.drawText(label, width / 2f, baseline, labelPaint)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

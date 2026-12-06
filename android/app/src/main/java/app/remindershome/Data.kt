@@ -7,7 +7,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 
-data class Reminder(val id: Int, val text: String, val detail: String, val prominence: String)
+data class Reminder(
+    val id: Int,
+    val text: String,
+    val detail: String,
+    val prominence: String,
+    val addedBy: String = "",
+    val createdAt: String = "",
+)
 
 /** Everything kept on the phone: connection settings, the last list, and unsent completions. */
 class Store(context: Context) {
@@ -35,10 +42,16 @@ class Store(context: Context) {
                 array.put(
                     JSONObject().put("id", it.id).put("text", it.text)
                         .put("detail", it.detail).put("prominence", it.prominence)
+                        .put("addedBy", it.addedBy).put("createdAt", it.createdAt)
                 )
             }
             prefs.edit().putString("cache", array.toString()).apply()
         }
+
+    /** Dock apps chosen by the family, as "package/activity". Empty means the default set. */
+    var dockApps: List<String>
+        get() = (prefs.getString("dockApps", "") ?: "").split("\n").filter { it.isNotBlank() }
+        set(value) = prefs.edit().putString("dockApps", value.joinToString("\n")).apply()
 
     /** Completions not yet confirmed by the server: reminder id -> time he completed it. */
     var pending: Map<Int, String>
@@ -73,7 +86,10 @@ fun parseReminders(json: String): List<Reminder> {
     val array = JSONArray(json)
     return (0 until array.length()).map {
         val o = array.getJSONObject(it)
-        Reminder(o.getInt("id"), o.optString("text"), o.optString("detail"), o.optString("prominence", "normal"))
+        Reminder(
+            o.getInt("id"), o.optString("text"), o.optString("detail"), o.optString("prominence", "normal"),
+            o.optString("addedBy"), o.optString("createdAt"),
+        )
     }
 }
 

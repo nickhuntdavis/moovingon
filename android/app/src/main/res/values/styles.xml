@@ -1,12 +1,15 @@
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
         <item name="android:colorAccent">@color/go</item>
     </style>
-    <color name="bg">#F6F4EF</color>
-    <color name="go">#1F6F4A</color>
+    <style name="FamilyTheme" parent="android:Theme.Material.Light">
+        <item name="android:colorAccent">#1F6F4A</item>
+        <item name="android:colorPrimary">#1F2933</item>
+        <item name="android:colorPrimaryDark">#1F2933</item>
+    </style>
+    <color name="bg">#0D0E11</color>
+    <color name="go">#34D399</color>
 </resources>

@@ -39,7 +39,7 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".SetupActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".AppsActivity" android:exported="false" />
+        <activity android:name=".SetupActivity" android:exported="false" android:theme="@style/FamilyTheme" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".AppsActivity" android:exported="false" android:theme="@style/FamilyTheme" />
     </application>
 </manifest>

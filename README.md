@@ -4,7 +4,7 @@ A home screen for Dad's Android phone that shows up to 4 reminders set by the fa
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Launcher app | `android/` | Replaces the home screen. Shows the date, the reminders, and Phone / WhatsApp / Camera / Photos. |
+| Launcher app | `android/` | Replaces the home screen. Shows the date and time, the reminders, and a dock of up to 10 apps. |
 | Family page | `web/index.html` | Add, reorder, edit and remove reminders. Shows when each was marked done. |
 | API | `netlify/functions/api.js` | Sits between the Baserow table, the family page and the phone. |
 
@@ -42,9 +42,10 @@ A home screen for Dad's Android phone that shows up to 4 reminders set by the fa
 
 - The phone fetches the list every time the home screen appears (unlock, Home button) and every minute while it is showing.
 - With no signal it shows the last list it received. Completions are kept on the phone and sent when the connection returns.
-- To mark something done, Dad taps **Done?**, reads the question, then presses and holds the green button for 3 seconds. Letting go early cancels.
+- To mark something done, Dad taps the reminder. A panel slides up with the full detail, **Not yet, keep it**, and a green button he must press and hold for 3 seconds. Letting go early cancels.
 - Only 4 reminders show. Extra ones wait in a queue and appear when a slot frees up.
-- **Family menu on the phone:** hold the date at the top of the home screen for 5 seconds (all apps, refresh, connection setup, choose home app, phone settings).
+- **Family menu on the phone:** hold the date or clock at the top of the home screen for 5 seconds (all apps, choose dock apps, refresh, connection setup, choose home app, phone settings).
+- The first line of a reminder's extra detail shows on the card. The rest shows when he taps it.
 
 ## Updating the app
 

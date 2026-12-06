@@ -5,46 +5,70 @@ import android.app.AlertDialog
 import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.Drawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.MediaStore
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextClock
 import android.widget.TextView
 import android.widget.Toast
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
 
-private const val INK = 0xFF1F2933.toInt()
-private const val SOFT = 0xFF62707D.toInt()
-private const val GREEN = 0xFF1F6F4A.toInt()
+// Palette, matching the design canvas.
+private const val BG = 0xFF0D0E11.toInt()
+private const val SURFACE = 0xFF17191E.toInt()
+private const val TILE = 0xFF22252C.toInt()
+private const val LINE = 0xFF262930.toInt()
+private const val HANDLE = 0xFF3A3E48.toInt()
+private const val TEXT = 0xFFF3F4F6.toInt()
+private const val BODY = 0xFFC9CDD4.toInt()
+private const val MUTED = 0xFF8C93A0.toInt()
+private const val QUIET = 0xFFA9AFBA.toInt()
+private const val CHEVRON = 0xFF5B616D.toInt()
+private const val AMBER = 0xFFF6C445.toInt()
+private const val AMBER_INK = 0xFF1A1405.toInt()
+private const val AMBER_SUB = 0xFF4A3B08.toInt()
+private const val GREEN = 0xFF34D399.toInt()
+
 private const val REFRESH_MILLIS = 60_000L
 private const val SECRET_HOLD_MILLIS = 5_000L
+private const val STALE_MILLIS = 15 * 60_000L
 
 class MainActivity : Activity() {
     private lateinit var store: Store
     private lateinit var list: LinearLayout
+    private lateinit var dock: GridLayout
     private lateinit var status: TextView
     private val handler = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
-    private var confirmDialog: Dialog? = null
+    private var sheet: Dialog? = null
     private var shownSignature = ""
     private var lastError: String? = null
+
+    private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    private val regular = Typeface.create("sans-serif", Typeface.NORMAL)
 
     private val tick = object : Runnable {
         override fun run() {
@@ -54,6 +78,7 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun dpf(value: Float) = value * resources.displayMetrics.density
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,24 +86,42 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(8), dp(16), dp(10))
+            setBackgroundColor(BG)
+            setPadding(dp(20), dp(26), dp(20), dp(14))
             fitsSystemWindows = true
         }
 
         root.addView(buildHeader())
 
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        root.addView(buildAppRow())
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(list)
+        }
+        val scrollParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        scrollParams.topMargin = dp(22)
+        root.addView(scroll, scrollParams)
 
         status = TextView(this).apply {
-            textSize = 12f
-            setTextColor(SOFT)
+            textSize = 11f
+            setTextColor(MUTED)
             gravity = Gravity.CENTER
-            setPadding(0, dp(6), 0, 0)
+            visibility = View.GONE
+            setPadding(0, dp(6), 0, dp(6))
         }
         root.addView(status)
+
+        dock = GridLayout(this).apply {
+            columnCount = 5
+            background = rounded(SURFACE, LINE, 28f)
+            setPadding(dp(6), dp(16), dp(6), dp(10))
+        }
+        val dockParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        dockParams.topMargin = dp(10)
+        root.addView(dock, dockParams)
 
         setContentView(root)
         render(force = true)
@@ -90,6 +133,7 @@ class MainActivity : Activity() {
             startActivity(Intent(this, SetupActivity::class.java))
             return
         }
+        buildDock()
         render(force = true)
         handler.removeCallbacks(tick)
         handler.post(tick)
@@ -102,8 +146,8 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
-        // Home button pressed while already here: close any open question and refresh.
-        confirmDialog?.dismiss()
+        // Home pressed while already here: close any open reminder and refresh.
+        sheet?.dismiss()
         sync()
     }
 
@@ -112,27 +156,42 @@ class MainActivity : Activity() {
         // This is the home screen. Back does nothing.
     }
 
-    // ---------- Header: day, date and time ----------
+    // ---------- Shapes ----------
+
+    private fun rounded(fill: Int, stroke: Int?, radiusDp: Float): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = dpf(radiusDp)
+            if (stroke != null) setStroke(dp(1), stroke)
+        }
+
+    // ---------- Header: date and big clock ----------
 
     private fun buildHeader(): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(4), dp(4), dp(10))
+            setPadding(dp(4), 0, dp(4), 0)
         }
         box.addView(TextClock(this).apply {
             format12Hour = "EEEE d MMMM"
             format24Hour = "EEEE d MMMM"
-            textSize = 26f
-            setTextColor(INK)
-            typeface = Typeface.DEFAULT_BOLD
+            isAllCaps = true
+            letterSpacing = 0.14f
+            textSize = 12f
+            typeface = medium
+            setTextColor(MUTED)
         })
         box.addView(TextClock(this).apply {
-            format12Hour = "h:mm a"
+            format12Hour = "h:mm"
             format24Hour = "HH:mm"
-            textSize = 22f
-            setTextColor(SOFT)
+            textSize = 64f
+            letterSpacing = -0.03f
+            typeface = regular
+            includeFontPadding = false
+            setTextColor(TEXT)
+            setPadding(0, dp(4), 0, 0)
         })
-        // Hidden door for the family: hold the date for 5 seconds.
+        // Hidden door for the family: hold the date or time for 5 seconds.
         val open = Runnable { showFamilyMenu() }
         box.setOnTouchListener { _, event ->
             when (event.actionMasked) {
@@ -145,228 +204,310 @@ class MainActivity : Activity() {
     }
 
     private fun showFamilyMenu() {
-        val options = arrayOf("All apps", "Refresh now", "Connection setup", "Choose home app", "Phone settings")
-        AlertDialog.Builder(this)
+        val options = arrayOf(
+            "All apps", "Choose dock apps", "Refresh now", "Connection setup", "Choose home app", "Phone settings",
+        )
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
             .setTitle("Family menu")
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> startActivity(Intent(this, AppsActivity::class.java))
-                    1 -> sync(announce = true)
-                    2 -> startActivity(Intent(this, SetupActivity::class.java))
-                    3 -> open(Intent(Settings.ACTION_HOME_SETTINGS))
-                    4 -> open(Intent(Settings.ACTION_SETTINGS))
+                    1 -> startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.PICK_DOCK, true))
+                    2 -> sync(announce = true)
+                    3 -> startActivity(Intent(this, SetupActivity::class.java))
+                    4 -> open(Intent(Settings.ACTION_HOME_SETTINGS))
+                    5 -> open(Intent(Settings.ACTION_SETTINGS))
                 }
             }
             .setNegativeButton("Close", null)
             .show()
     }
 
-    // ---------- Reminders ----------
+    // ---------- Reminder cards ----------
 
     private fun render(force: Boolean = false) {
         val reminders = store.visible()
-        val signature = reminders.joinToString("|") { "${it.id}:${it.text}:${it.detail}:${it.prominence}" }
-        if (!force && signature == shownSignature) {
-            updateStatus()
-            return
+        val signature = reminders.joinToString("|") {
+            "${it.id}:${it.text}:${it.detail}:${it.prominence}:${it.addedBy}:${it.createdAt}"
         }
-        shownSignature = signature
-
-        list.removeAllViews()
-        if (reminders.isEmpty()) {
-            list.addView(TextView(this).apply {
-                text = if (store.isConfigured) "Nothing to remember right now." else "Not set up yet."
-                textSize = 26f
-                setTextColor(SOFT)
-                gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        }
-        for (reminder in reminders) {
-            val weight = when (reminder.prominence) {
-                "big" -> 2.2f
-                "quiet" -> 0.6f
-                else -> 1f
+        if (force || signature != shownSignature) {
+            shownSignature = signature
+            list.removeAllViews()
+            if (reminders.isEmpty()) {
+                list.addView(TextView(this).apply {
+                    text = if (store.isConfigured) "Nothing to remember right now." else "Not set up yet."
+                    textSize = 17f
+                    setTextColor(MUTED)
+                    setPadding(dp(4), dp(40), dp(4), 0)
+                })
             }
-            val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, weight)
-            params.bottomMargin = dp(10)
-            list.addView(buildCard(reminder), params)
+            for (reminder in reminders) {
+                val params = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                params.bottomMargin = dp(10)
+                list.addView(buildCard(reminder), params)
+            }
         }
         updateStatus()
     }
 
-    private fun rounded(fill: Int, stroke: Int, radiusDp: Int = 20): GradientDrawable =
-        GradientDrawable().apply {
-            setColor(fill)
-            cornerRadius = dp(radiusDp).toFloat()
-            setStroke(dp(2), stroke)
-        }
+    /** The first line of the detail, shown under the title on the card. */
+    private fun shortLine(reminder: Reminder): String =
+        reminder.detail.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: ""
+
+    private fun chevron(color: Int) = ImageView(this).apply {
+        setImageResource(R.drawable.ic_chevron)
+        imageTintList = ColorStateList.valueOf(color)
+    }
 
     private fun buildCard(reminder: Reminder): View {
         val big = reminder.prominence == "big"
         val quiet = reminder.prominence == "quiet"
+        val short = shortLine(reminder)
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(10), dp(12), dp(10))
-            background = when {
-                big -> rounded(0xFFFFE08A.toInt(), 0xFFE0B93F.toInt())
-                quiet -> rounded(0xFFECEEF0.toInt(), 0xFFDFE3E8.toInt())
-                else -> rounded(0xFFFFFFFF.toInt(), 0xFFDFE3E8.toInt())
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openReminder(reminder) }
+            when {
+                big -> {
+                    background = rounded(AMBER, null, 24f)
+                    setPadding(dp(20), dp(20), dp(16), dp(20))
+                }
+                quiet -> {
+                    background = rounded(Color.TRANSPARENT, LINE, 16f)
+                    setPadding(dp(18), dp(12), dp(14), dp(12))
+                }
+                else -> {
+                    background = rounded(SURFACE, LINE, 20f)
+                    setPadding(dp(18), dp(15), dp(14), dp(15))
+                }
             }
         }
 
-        val words = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         words.addView(TextView(this).apply {
             text = reminder.text
-            setTextColor(INK)
-            typeface = if (quiet) Typeface.DEFAULT else Typeface.DEFAULT_BOLD
-            setAutoSizeTextTypeUniformWithConfiguration(
-                if (quiet) 14 else 18, if (big) 44 else if (quiet) 20 else 30, 1,
-                android.util.TypedValue.COMPLEX_UNIT_SP
-            )
-            maxLines = if (big) 4 else if (quiet) 2 else 3
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        if (reminder.detail.isNotBlank() && !quiet) {
+            when {
+                big -> {
+                    textSize = 24f; typeface = medium; setTextColor(AMBER_INK)
+                    letterSpacing = -0.01f; setLineSpacing(0f, 1.05f)
+                }
+                quiet -> { textSize = 14f; typeface = medium; setTextColor(QUIET) }
+                else -> { textSize = 17f; typeface = medium; setTextColor(TEXT) }
+            }
+        })
+        if (short.isNotEmpty() && !quiet) {
             words.addView(TextView(this).apply {
-                text = reminder.detail
-                setTextColor(INK)
-                textSize = if (big) 20f else 17f
-                maxLines = 2
-                ellipsize = android.text.TextUtils.TruncateAt.END
+                text = short
+                textSize = if (big) 14f else 13f
+                setTextColor(if (big) AMBER_SUB else MUTED)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(if (big) 6 else 3), 0, 0)
             })
         }
-        card.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        card.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        val done = TextView(this).apply {
-            text = "Done?"
-            textSize = if (quiet) 16f else 19f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(GREEN)
-            gravity = Gravity.CENTER
-            background = rounded(0xFFFFFFFF.toInt(), GREEN, 14)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            setOnClickListener { askIfDone(reminder) }
-        }
-        val doneParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        doneParams.leftMargin = dp(10)
-        card.addView(done, doneParams)
+        val arrowParams = LinearLayout.LayoutParams(dp(18), dp(18))
+        arrowParams.leftMargin = dp(12)
+        card.addView(chevron(if (big) AMBER_INK else CHEVRON), arrowParams)
         return card
     }
 
-    // ---------- "Is it really done?" ----------
+    // ---------- The reminder sheet ----------
 
-    private fun askIfDone(reminder: Reminder) {
-        if (confirmDialog?.isShowing == true) return
-        val dialog = Dialog(this, android.R.style.Theme_Material_Light_NoActionBar)
-        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    private fun meta(reminder: Reminder): String {
+        val parts = mutableListOf<String>()
+        if (reminder.addedBy.isNotBlank()) parts.add("From ${reminder.addedBy.trim()}")
+        val time = try {
+            val zone = ZoneId.systemDefault()
+            val at = Instant.parse(reminder.createdAt).atZone(zone)
+            val today = LocalDate.now(zone)
+            val clock = at.format(DateTimeFormatter.ofPattern("HH:mm", Locale.UK))
+            when (at.toLocalDate()) {
+                today -> "today at $clock"
+                today.minusDays(1) -> "yesterday at $clock"
+                else -> at.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)) + " at $clock"
+            }
+        } catch (e: Exception) {
+            null
+        }
+        if (time != null) parts.add(time)
+        return parts.joinToString(" · ")
+    }
+
+    private fun sheetBackground() = GradientDrawable().apply {
+        setColor(SURFACE)
+        val r = dpf(32f)
+        cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+    }
+
+    private fun openReminder(reminder: Reminder) {
+        if (sheet?.isShowing == true) return
+        val dialog = Dialog(this)
+        dialog.setCanceledOnTouchOutside(true)
         dialog.setCancelable(true)
 
-        val column = LinearLayout(this).apply {
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(28), dp(22), dp(24))
-            setBackgroundColor(0xFFF6F4EF.toInt())
-            fitsSystemWindows = true
+            background = sheetBackground()
+            setPadding(dp(24), dp(10), dp(24), dp(28))
         }
 
-        column.addView(TextView(this).apply {
-            text = "Is this really done?"
-            textSize = 32f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(INK)
+        // Handle bar
+        val handleBar = View(this).apply { background = rounded(HANDLE, null, 2f) }
+        val handleParams = LinearLayout.LayoutParams(dp(40), dp(4))
+        handleParams.gravity = Gravity.CENTER_HORIZONTAL
+        handleParams.bottomMargin = dp(20)
+        panel.addView(handleBar, handleParams)
+
+        // Title, detail and who added it. Long text scrolls so the buttons stay on screen.
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        words.addView(TextView(this).apply {
+            text = "REMINDER"
+            textSize = 12f
+            typeface = medium
+            letterSpacing = 0.12f
+            setTextColor(AMBER)
         })
-
-        val quote = TextView(this).apply {
+        words.addView(TextView(this).apply {
             text = reminder.text
-            textSize = 30f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(INK)
-            gravity = Gravity.CENTER
-            background = rounded(0xFFFFE08A.toInt(), 0xFFE0B93F.toInt())
-            setPadding(dp(18), dp(22), dp(18), dp(22))
+            textSize = 28f
+            typeface = medium
+            letterSpacing = -0.01f
+            setTextColor(TEXT)
+            setPadding(0, dp(10), 0, 0)
+        })
+        if (reminder.detail.isNotBlank()) {
+            words.addView(TextView(this).apply {
+                text = reminder.detail.trim()
+                textSize = 16f
+                setLineSpacing(0f, 1.3f)
+                setTextColor(BODY)
+                setPadding(0, dp(10), 0, 0)
+            })
         }
-        val quoteScroll = ScrollView(this).apply { addView(quote) }
-        val quoteParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        quoteParams.topMargin = dp(18)
-        column.addView(quoteScroll, quoteParams)
+        val metaText = meta(reminder)
+        if (metaText.isNotEmpty()) {
+            words.addView(TextView(this).apply {
+                text = metaText
+                textSize = 13f
+                setTextColor(MUTED)
+                setPadding(0, dp(10), 0, 0)
+            })
+        }
+        val maxWordsHeight = (resources.displayMetrics.heightPixels * 0.42f).toInt()
+        val wordsScroll = object : ScrollView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                super.onMeasure(
+                    widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxWordsHeight, MeasureSpec.AT_MOST)
+                )
+            }
+        }
+        wordsScroll.isVerticalScrollBarEnabled = false
+        wordsScroll.addView(words)
+        panel.addView(wordsScroll)
 
-        column.addView(TextView(this).apply {
-            text = "If you say yes, it will go away from your screen.\nOnly say yes if you have finished it."
-            textSize = 21f
-            setTextColor(INK)
-            setPadding(0, dp(18), 0, dp(18))
+        val divider = View(this).apply { setBackgroundColor(LINE) }
+        val dividerParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+        dividerParams.topMargin = dp(20)
+        dividerParams.bottomMargin = dp(20)
+        panel.addView(divider, dividerParams)
+
+        panel.addView(TextView(this).apply {
+            text = "Have you finished this?"
+            textSize = 14f
+            setTextColor(MUTED)
+            setPadding(0, 0, 0, dp(10))
         })
 
         val notYet = TextView(this).apply {
-            text = "Not yet. Keep it."
-            textSize = 26f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(0xFFFFFFFF.toInt())
+            text = "Not yet, keep it"
+            textSize = 16f
+            typeface = medium
             gravity = Gravity.CENTER
-            background = rounded(INK, INK, 18)
+            setTextColor(BG)
+            background = rounded(TEXT, null, 18f)
+            isClickable = true
             setOnClickListener { dialog.dismiss() }
         }
-        column.addView(notYet, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(110)))
+        panel.addView(notYet, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
 
         val hold = HoldButton(this)
         val holdParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         )
-        holdParams.topMargin = dp(18)
-        column.addView(hold, holdParams)
+        holdParams.topMargin = dp(10)
+        panel.addView(hold, holdParams)
+
+        panel.addView(TextView(this).apply {
+            text = "Press and hold for 3 seconds"
+            textSize = 12f
+            setTextColor(MUTED)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, 0)
+        })
 
         hold.onHeld = {
+            dialog.setCancelable(false)
             store.addPending(reminder.id)
-            render()
             sync()
-            showThanks(dialog, reminder)
+            showThanks(dialog, panel, reminder)
         }
 
-        dialog.setContentView(column)
+        dialog.setContentView(panel)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            setWindowAnimations(android.R.style.Animation_InputMethod)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            setDimAmount(0.66f)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                attributes = attributes.also { it.blurBehindRadius = dp(6) }
+            }
+        }
         dialog.setOnDismissListener {
-            if (confirmDialog === dialog) confirmDialog = null
+            if (sheet === dialog) sheet = null
             render()
         }
-        confirmDialog = dialog
+        sheet = dialog
         dialog.show()
     }
 
-    private fun showThanks(dialog: Dialog, reminder: Reminder) {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(28), dp(28), dp(28), dp(28))
-            setBackgroundColor(0xFFE3EFE8.toInt())
+    private fun showThanks(dialog: Dialog, panel: LinearLayout, reminder: Reminder) {
+        panel.removeAllViews()
+        panel.gravity = Gravity.CENTER_HORIZONTAL
+        panel.setPadding(dp(24), dp(44), dp(24), dp(52))
+
+        val tick = FrameLayout(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(GREEN) }
         }
-        box.addView(TextView(this).apply {
-            text = "✓"
-            textSize = 90f
-            setTextColor(GREEN)
+        tick.addView(ImageView(this).apply { setImageResource(R.drawable.ic_check) },
+            FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
+        panel.addView(tick, LinearLayout.LayoutParams(dp(72), dp(72)))
+
+        panel.addView(TextView(this).apply {
+            text = "Done. Thank you."
+            textSize = 26f
+            typeface = medium
             gravity = Gravity.CENTER
-        })
-        box.addView(TextView(this).apply {
-            text = "Thank you.\nThat is done."
-            textSize = 34f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(INK)
-            gravity = Gravity.CENTER
-        })
-        box.addView(TextView(this).apply {
-            text = reminder.text
-            textSize = 22f
-            setTextColor(SOFT)
-            gravity = Gravity.CENTER
+            setTextColor(TEXT)
             setPadding(0, dp(16), 0, 0)
         })
-        dialog.setContentView(
-            box, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        )
-        handler.postDelayed({ if (dialog.isShowing && !isFinishing && !isDestroyed) dialog.dismiss() }, 3000)
+        panel.addView(TextView(this).apply {
+            text = reminder.text
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(MUTED)
+            setPadding(0, dp(16), 0, 0)
+        })
+        handler.postDelayed({ if (dialog.isShowing && !isFinishing && !isDestroyed) dialog.dismiss() }, 2400)
     }
 
     // ---------- Sync with the family list ----------
@@ -393,8 +534,8 @@ class MainActivity : Activity() {
             handler.post {
                 if (isFinishing || isDestroyed) return@post
                 lastError = error
-                val open = confirmDialog?.isShowing == true
-                if (!open) render() else updateStatus()
+                // Never rebuild the cards under an open reminder; it re-renders when the sheet closes.
+                if (sheet?.isShowing == true) updateStatus() else render()
                 if (announce) {
                     Toast.makeText(this, error ?: "Up to date", Toast.LENGTH_LONG).show()
                 }
@@ -402,82 +543,54 @@ class MainActivity : Activity() {
         }
     }
 
+    /** A small line, only shown when the list may be out of date. */
     private fun updateStatus() {
         val last = store.lastSync
-        val time = if (last == 0L) "never" else SimpleDateFormat("EEE HH:mm", Locale.UK).format(Date(last))
-        status.text = if (lastError == null) "Updated $time" else "Updated $time (offline)"
-    }
-
-    // ---------- The four apps ----------
-
-    private class Shortcut(val label: String, val intent: Intent?, val icon: Drawable?)
-
-    private fun launchFor(vararg packages: String): Intent? =
-        packages.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
-
-    private fun iconFor(intent: Intent?): Drawable? {
-        if (intent == null) return null
-        return try {
-            packageManager.resolveActivity(intent, 0)?.loadIcon(packageManager)
-        } catch (e: Exception) {
-            null
+        val stale = last == 0L || System.currentTimeMillis() - last > STALE_MILLIS
+        if (lastError == null && !stale) {
+            status.visibility = View.GONE
+            return
         }
+        val time = if (last == 0L) "never" else
+            java.text.SimpleDateFormat("EEE HH:mm", Locale.UK).format(java.util.Date(last))
+        status.text = "Offline · last updated $time"
+        status.visibility = View.VISIBLE
     }
 
-    private fun shortcuts(): List<Shortcut> {
-        val phone = Intent(Intent.ACTION_DIAL)
-        val whatsapp = launchFor("com.whatsapp", "com.whatsapp.w4b")
-        val camera = Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
-        val photos = launchFor(
-            "com.google.android.apps.photos", "com.sec.android.gallery3d",
-            "com.miui.gallery", "com.oneplus.gallery", "com.motorola.gallery"
-        ) ?: Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
-        return listOf(
-            Shortcut("Phone", phone, iconFor(phone)),
-            Shortcut("WhatsApp", whatsapp, iconFor(whatsapp)),
-            Shortcut("Camera", camera, iconFor(camera)),
-            Shortcut("Photos", photos, iconFor(photos)),
-        )
-    }
+    // ---------- The dock: up to 10 apps, two rows of 5 ----------
 
-    private fun buildAppRow(): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(4), 0, 0)
-        }
-        for (shortcut in shortcuts()) {
+    private fun buildDock() {
+        dock.removeAllViews()
+        val apps = dockApps(this, store)
+        dock.visibility = if (apps.isEmpty()) View.GONE else View.VISIBLE
+        for ((index, app) in apps.withIndex()) {
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(2), dp(8), dp(2), dp(8))
-                background = rounded(0xFFFFFFFF.toInt(), 0xFFDFE3E8.toInt(), 16)
-                setOnClickListener {
-                    if (shortcut.intent == null) {
-                        Toast.makeText(context, "${shortcut.label} is not installed", Toast.LENGTH_LONG).show()
-                    } else {
-                        open(Intent(shortcut.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                }
+                gravity = Gravity.CENTER_HORIZONTAL
+                isClickable = true
+                setOnClickListener { open(Intent(app.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
             cell.addView(ImageView(this).apply {
-                if (shortcut.icon != null) setImageDrawable(shortcut.icon)
+                if (app.icon != null) setImageDrawable(app.icon)
                 else setImageResource(android.R.drawable.sym_def_app_icon)
-            }, LinearLayout.LayoutParams(dp(52), dp(52)))
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
             cell.addView(TextView(this).apply {
-                text = shortcut.label
-                textSize = 16f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(INK)
+                text = app.label
+                textSize = 11f
+                typeface = medium
+                setTextColor(QUIET)
                 gravity = Gravity.CENTER
                 maxLines = 1
-                setPadding(0, dp(4), 0, 0)
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(6), 0, 0)
             })
-            val params = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            params.marginStart = dp(4)
-            params.marginEnd = dp(4)
-            row.addView(cell, params)
+            val params = GridLayout.LayoutParams(
+                GridLayout.spec(index / 5), GridLayout.spec(index % 5, 1f)
+            )
+            params.width = 0
+            params.setMargins(dp(2), 0, dp(2), if (index < 5) dp(14) else 0)
+            dock.addView(cell, params)
         }
-        return row
     }
 
     private fun open(intent: Intent) {
@@ -485,11 +598,13 @@ class MainActivity : Activity() {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, "That could not be opened", Toast.LENGTH_LONG).show()
+        } catch (e: SecurityException) {
+            Toast.makeText(this, "That could not be opened", Toast.LENGTH_LONG).show()
         }
     }
 
     override fun onDestroy() {
-        confirmDialog?.dismiss()
+        sheet?.dismiss()
         background.shutdown()
         super.onDestroy()
     }
