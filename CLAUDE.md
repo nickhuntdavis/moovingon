@@ -103,15 +103,17 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
 - The card subtitle is the first line of `Detail`. The sheet shows all of it.
 - The dock defaults to one row of 5 (Phone, WhatsApp, Messages, Camera, Photos), skipping any not installed.
   The second row holds the "Add" button and favourites 6 to 9. The family can choose their own from the hidden menu ("Choose dock apps").
+- Dock order: hold an app, drag it onto another and let go; it takes that place and the others shift along
+  (`moveFavourite`, system drag and drop). Hold and let go without moving shows the menu. The "Add" tile does not move.
 - Favourites (the dock) can also be changed by holding an app: in the dock ("Remove from favourites") or in
   All apps ("Add to favourites"). The first change turns the default set into a stored list (`Store.dockApps`);
   `NO_FAVOURITES` marks a deliberately empty dock.
 - Swipe up anywhere on the home screen (or tap the search bar) opens All apps (`DrawerActivity`): a 4-column
-  grid with a search box, with a "Recently used" row of 4 above it. Swipe up works from anywhere, the app row and
+  grid with a search box, with "Most used" (up to 8, two rows: most and lately used, topped up with the dock favourites, always shown unless searching) above it. Swipe up works from anywhere, the app row and
   search bar included (on the reminders only once they cannot scroll further). Swipe down closes it whenever the visible
   list is at its top (searching too), and always when it starts above the list. Swipes are detected in `SwipeLayout.dispatchTouchEvent`, before child
   lists can claim the touch: do not move this back to `onInterceptTouchEvent`, where lists block it.
-- Recently used: the app counts launches from the dock, All apps and search (`Store.recordLaunch`); older
+- Most used: the app counts launches from the dock, All apps and search (`Store.recordLaunch`); older
   launches fade (half weight after 3 days). Stored on the phone only. It also orders app search results. Search order is fixed: apps, then a hand-made list
   of settings shortcuts (Android has no public settings search), then contacts (asks for READ_CONTACTS the
   first time), then "Search Google". Enter opens the first result.

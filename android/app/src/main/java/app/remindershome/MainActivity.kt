@@ -66,6 +66,7 @@ class MainActivity : Activity() {
     private lateinit var store: Store
     private lateinit var list: LinearLayout
     private lateinit var dock: GridLayout
+    private lateinit var swipeRoot: SwipeLayout
     private lateinit var status: TextView
     private lateinit var scroll: ScrollView
     private lateinit var header: View
@@ -110,6 +111,7 @@ class MainActivity : Activity() {
             onLongPress = { x, y -> if (isEmptySpace(x, y)) settingsPanel() }
         }
 
+        swipeRoot = root
         header = buildHeader()
         root.addView(header)
 
@@ -1171,12 +1173,44 @@ class MainActivity : Activity() {
                     app.key?.let { store.recordLaunch(it) }
                     open(Intent(app.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-                setOnLongClickListener { favouriteMenu(app); true }
             }
-            cell.addView(ImageView(this).apply {
+            val icon = ImageView(this).apply {
                 if (app.icon != null) setImageDrawable(app.icon)
                 else setImageResource(android.R.drawable.sym_def_app_icon)
-            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            }
+            cell.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+            // Hold to pick it up, drag onto another app to swap places. Let go without moving: the menu.
+            cell.setOnLongClickListener {
+                if (app.key == null) { favouriteMenu(app); return@setOnLongClickListener true }
+                swipeRoot.cancelGesture()
+                cell.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                cell.startDragAndDrop(android.content.ClipData.newPlainText("app", app.key), BigShadow(icon), app, 0)
+                cell.alpha = 0.25f
+                true
+            }
+            cell.setOnDragListener { _, event ->
+                val dragged = event.localState as? DockApp ?: return@setOnDragListener false
+                when (event.action) {
+                    android.view.DragEvent.ACTION_DRAG_STARTED -> true
+                    android.view.DragEvent.ACTION_DRAG_ENTERED -> {
+                        if (dragged !== app) cell.background = rounded(0x33F6C445, AMBER, 15f)
+                        true
+                    }
+                    android.view.DragEvent.ACTION_DRAG_EXITED -> { cell.background = null; true }
+                    android.view.DragEvent.ACTION_DROP -> {
+                        cell.background = null
+                        if (dragged === app) handler.post { favouriteMenu(app) }
+                        else handler.post { moveFavourite(dragged, app) }
+                        true
+                    }
+                    android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                        cell.background = null
+                        cell.alpha = 1f
+                        true
+                    }
+                    else -> true
+                }
+            }
             cell.addView(TextView(this).apply {
                 text = app.label
                 textSize = 11f
@@ -1194,6 +1228,31 @@ class MainActivity : Activity() {
             // A second row only exists once there are more than 5 cells.
             params.setMargins(dp(2), 0, dp(2), if (index < 5 && cells > 5) dp(14) else 0)
             dock.addView(cell, params)
+        }
+    }
+
+    /** Puts [moving] where [target] is; the apps in between shift along one place. */
+    private fun moveFavourite(moving: DockApp, target: DockApp) {
+        val keys = dockApps(this, store).mapNotNull { it.key }.toMutableList()
+        val from = keys.indexOf(moving.key)
+        val to = keys.indexOf(target.key)
+        if (from < 0 || to < 0) return
+        keys.add(to, keys.removeAt(from))
+        store.dockApps = keys
+        buildDock()
+    }
+
+    /** The picked-up icon, a little bigger than in the dock, under the finger. */
+    private class BigShadow(view: View) : View.DragShadowBuilder(view) {
+        override fun onProvideShadowMetrics(size: android.graphics.Point, touch: android.graphics.Point) {
+            val v = view
+            size.set((v.width * 1.3f).toInt(), (v.height * 1.3f).toInt())
+            touch.set(size.x / 2, size.y / 2)
+        }
+
+        override fun onDrawShadow(canvas: android.graphics.Canvas) {
+            canvas.scale(1.3f, 1.3f)
+            view.draw(canvas)
         }
     }
 

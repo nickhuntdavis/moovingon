@@ -141,12 +141,12 @@ class DrawerActivity : Activity() {
 
         root.addView(buildSearchField())
 
-        // Recently used: up to 4 apps he has opened lately, above the full list.
+        // Most used: up to 8 apps he opens most and lately, above the full list, topped up with his favourites.
         recentBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
             addView(TextView(context).apply {
-                text = "RECENTLY USED"
+                text = "MOST USED"
                 textSize = 12f
                 typeface = medium
                 letterSpacing = 0.14f
@@ -155,8 +155,8 @@ class DrawerActivity : Activity() {
             })
         }
         recentRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, 0, dp(18))
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, 0, 0, dp(6))
         }
         recentBox.addView(recentRow)
         recentBox.addView(View(this).apply { setBackgroundColor(D_LINE) },
@@ -338,23 +338,30 @@ class DrawerActivity : Activity() {
 
     private fun showRecent() {
         val usage = store.usage()
-        val recent = apps.filter { (usage[it.key] ?: 0.0) > 0.05 }
-            .sortedByDescending { usage[it.key] }
-            .take(4)
+        val used = apps.filter { (usage[it.key] ?: 0.0) > 0.05 }.sortedByDescending { usage[it.key] }
+        // Until he has used enough apps here, his favourites (the dock) fill the empty places.
+        val favourites = dockApps(this, store).mapNotNull { fav -> fav.key }
+            .mapNotNull { key -> apps.firstOrNull { it.key == key || it.key.substringBefore('/') == key.substringBefore('/') } }
+        val top = (used + favourites).distinct().take(8)
         recentRow.removeAllViews()
-        for (app in recent) {
-            val cell = gridAdapter.getView(apps.indexOf(app), null, recentRow)
-            cell.isClickable = true
-            cell.setOnClickListener { launch(app) }
-            cell.setOnLongClickListener { appMenu(app); true }
-            recentRow.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        }
-        // Keep 4 equal columns, lined up with the grid below, even with fewer recent apps.
-        repeat(4 - recent.size) {
-            recentRow.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
+        for (rowApps in top.chunked(4)) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 0, 0, dp(12))
+            }
+            for (app in rowApps) {
+                val cell = gridAdapter.getView(apps.indexOf(app), null, row)
+                cell.isClickable = true
+                cell.setOnClickListener { launch(app) }
+                cell.setOnLongClickListener { appMenu(app); true }
+                row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            // Keep 4 equal columns, lined up with the grid below, even with fewer apps.
+            repeat(4 - rowApps.size) { row.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f)) }
+            recentRow.addView(row)
         }
         val searching = search.text.isNotEmpty()
-        recentBox.visibility = if (recent.isEmpty() || searching) View.GONE else View.VISIBLE
+        recentBox.visibility = if (top.isEmpty() || searching) View.GONE else View.VISIBLE
     }
 
     private fun appMenu(app: App) {
@@ -692,6 +699,12 @@ class SwipeLayout(context: android.content.Context, private val upward: Boolean)
             }
         }
         return super.dispatchTouchEvent(event)
+    }
+
+    /** Ignores the rest of the current touch (an icon is being dragged instead). */
+    fun cancelGesture() {
+        fired = true
+        removeCallbacks(longPress)
     }
 
     /** Tells the children the touch is over, then reports the swipe. */
