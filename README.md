@@ -1,95 +1,58 @@
-# Take Nick's Stuff 🎁
+# Reminders Home
 
-A high-end, human-centered digital catalog for personal moving sales and giveaways. Built with React, TypeScript, and Vite, powered by Baserow for cloud storage.
+A home screen for Dad's Android phone that shows up to 4 reminders set by the family.
 
-## Features
+| Part | Where | What it does |
+| --- | --- | --- |
+| Launcher app | `android/` | Replaces the home screen. Shows the date, the reminders, and Phone / WhatsApp / Camera / Photos. |
+| Family page | `web/index.html` | Add, reorder, edit and remove reminders. Shows when each was marked done. |
+| API | `netlify/functions/api.js` | Sits between the Baserow table, the family page and the phone. |
 
-- 🖼️ **Media-first listings** with multiple images per item
-- 📸 **Live camera integration** for quick item capture
-- 💬 **Instant reservation system** - items are auto-reserved when friends express interest
-- 👥 **Waitlist management** for tracking interested parties
-- ✏️ **Rich text descriptions** with formatting support
-- 🔐 **Admin authentication** for secure item management
-- ☁️ **Cloud storage** via Baserow for persistent data
+## Set up (about 30 minutes, once)
 
-## Tech Stack
+### 1. Baserow table (5 minutes)
 
-- **React 19** - UI framework
-- **TypeScript** - Type safety
-- **Vite** - Build tool
-- **Baserow** - Cloud database
-- **Tailwind CSS** - Styling
+1. In Baserow, create a table with **Import a CSV file** and choose `baserow-import.csv` from this repo. Tick "First row is header".
+2. Note the table id (the number after `/table/` in the address bar).
+3. Create a database token (profile, then "Database tokens") with create, read and update rights on that table.
 
-## Setup
+### 2. Netlify (10 minutes)
 
-1. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+1. Point the Netlify site at this repo and branch. No build command is needed (`netlify.toml` sets everything).
+2. Under Site configuration, Environment variables, add:
 
-2. **Configure Baserow:**
-   - Copy `.env.local.example` to `.env.local`
-   - Add your Baserow token and table ID:
-     ```env
-     VITE_BASEROW_TOKEN=your_token_here
-     VITE_BASEROW_TABLE_ID=your_table_id
-     ```
-   - Update `config/baserow-mapping.ts` with your actual column names
+| Name | Value |
+| --- | --- |
+| `BASEROW_TOKEN` | the database token |
+| `BASEROW_TABLE_ID` | the table id |
+| `FAMILY_PASSWORD` | a password to share with the family |
+| `DEVICE_KEY` | a different long password, typed once into Dad's phone |
+| `BASEROW_URL` | only if Baserow is self-hosted |
 
-3. **Run locally:**
-   ```bash
-   npm run dev
-   ```
+3. Deploy, open the site, sign in with the family password and add a reminder.
 
-4. **Build for production:**
-   ```bash
-   npm run build
-   ```
+### 3. Dad's phone (15 minutes)
 
-## Deployment
+1. On the phone, open `https://YOUR-SITE.netlify.app/reminders-home.apk` in Chrome and install it (allow "install unknown apps" for Chrome when asked).
+2. Open **Reminders Home**. Enter the site address and the device key, press **Save and test**, and check it says "Connected".
+3. Press **Choose home app** and pick Reminders Home.
+4. In Settings, Apps, Reminders Home, Battery: choose "Unrestricted".
 
-### Netlify
+## How it behaves
 
-1. Connect your GitHub repository to Netlify
-2. Add environment variables in Netlify dashboard:
-   - `VITE_BASEROW_TOKEN` - Your Baserow API token
-   - `VITE_BASEROW_TABLE_ID` - Your Baserow table ID
-3. Deploy! Netlify will automatically build and deploy on every push to main.
+- The phone fetches the list every time the home screen appears (unlock, Home button) and every minute while it is showing.
+- With no signal it shows the last list it received. Completions are kept on the phone and sent when the connection returns.
+- To mark something done, Dad taps **Done?**, reads the question, then presses and holds the green button for 3 seconds. Letting go early cancels.
+- Only 4 reminders show. Extra ones wait in a queue and appear when a slot frees up.
+- **Family menu on the phone:** hold the date at the top of the home screen for 5 seconds (all apps, refresh, connection setup, choose home app, phone settings).
 
-The `netlify.toml` file is already configured for optimal deployment.
+## Updating the app
 
-## Project Structure
+1. Change the code under `android/`.
+2. Build with `gradle assembleRelease` inside `android/` (or download the APK from the "Build APK" GitHub Action).
+3. Copy the APK to `web/reminders-home.apk`, commit, and install it on the phone from the same link.
 
-```
-├── components/          # React components
-│   ├── AdminAuth.tsx   # Admin login
-│   ├── ItemCard.tsx    # Item display card
-│   ├── ItemForm.tsx    # Add/edit item form
-│   └── ...
-├── config/              # Configuration files
-│   └── baserow-mapping.ts  # Baserow column mappings
-├── services/            # API services
-│   └── baserow.ts      # Baserow integration
-├── types.ts            # TypeScript type definitions
-└── App.tsx             # Main application component
-```
-
-## Baserow Setup
-
-This app requires a Baserow table with the following fields:
-- `Name` (text) - Item title
-- `description` (long_text) - Item description
-- `price` (number) - Item price
-- `condition` (single_select) - Item condition
-- `status` (single_select) - Item status (Available/Reserved/Taken)
-- `image_1` through `image_4` (file) - Image fields
-- `taker_name` (text) - Primary interested party
-- `taker_time` (date) - Primary interested party timestamp
-- `taker_1_name` through `taker_4_name` (text) - Additional takers
-- `taker_1_time` through `taker_4_time` (date) - Additional taker timestamps
-
-See `BASEROW_SETUP.md` for detailed setup instructions.
-
-## License
-
-Private project - All rights reserved
+The signing key is not in this repo. A build signed with a different key will not install over the old one:
+uninstall Reminders Home on the phone first, then install and redo step 3 (2 minutes).
+To avoid that, set `SIGNING_KEYSTORE` (file path) and `SIGNING_PASSWORD` when building, or add the GitHub
+secrets `SIGNING_KEYSTORE_BASE64` and `SIGNING_PASSWORD` for the Action.

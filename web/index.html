@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dad's reminders</title>
+<style>
+  :root { --ink:#1f2933; --soft:#62707d; --line:#dfe3e8; --bg:#f6f4ef; --card:#fff; --big:#ffe08a; --go:#1f6f4a; --stop:#a33a2b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:640px; margin:0 auto; padding:20px 16px 80px; }
+  h1 { font-size:26px; margin:8px 0 2px; }
+  h2 { font-size:17px; margin:32px 0 10px; }
+  p.sub { color:var(--soft); margin:0 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
+  .card.big { background:var(--big); border-color:#e6c460; }
+  .card.quiet { background:#eceef0; }
+  .card.waiting { opacity:.75; border-style:dashed; }
+  .text { font-size:19px; font-weight:650; overflow-wrap:anywhere; }
+  .card.big .text { font-size:23px; }
+  .card.quiet .text { font-size:16px; font-weight:500; }
+  .detail { margin-top:2px; overflow-wrap:anywhere; }
+  .meta { color:var(--soft); font-size:13px; margin-top:6px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
+  button, select, input, textarea { font:inherit; color:inherit; }
+  button { border:1px solid var(--line); background:#fff; border-radius:10px; padding:8px 12px; cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  button.primary { background:var(--go); border-color:var(--go); color:#fff; font-weight:600; padding:12px 18px; }
+  button.danger { color:var(--stop); }
+  select { border:1px solid var(--line); border-radius:10px; padding:8px; background:#fff; }
+  input[type=text], input[type=password], textarea { width:100%; border:1px solid var(--line); border-radius:10px; padding:11px; background:#fff; margin-bottom:10px; }
+  textarea { min-height:64px; resize:vertical; }
+  label { display:block; font-size:14px; font-weight:600; margin-bottom:4px; }
+  .seg { display:flex; gap:8px; margin-bottom:12px; }
+  .seg label { flex:1; margin:0; border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px 6px; text-align:center; font-weight:500; cursor:pointer; }
+  .seg input { position:absolute; opacity:0; }
+  .seg input:checked + span { font-weight:700; }
+  .seg label:has(input:checked) { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); }
+  .slot { font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--soft); margin-bottom:4px; }
+  #msg { position:fixed; left:0; right:0; bottom:0; padding:12px 16px; background:var(--ink); color:#fff; text-align:center; display:none; }
+  #msg.err { background:var(--stop); }
+  .empty { color:var(--soft); padding:6px 2px; }
+  .hidden { display:none; }
+  .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+</style>
+</head>
+<body>
+<main>
+  <section id="login" class="hidden">
+    <h1>Dad's reminders</h1>
+    <p class="sub">Enter your name and the family password.</p>
+    <form id="loginForm" class="card">
+      <label for="who">Your name</label>
+      <input type="text" id="who" autocomplete="name" required>
+      <label for="pw">Family password</label>
+      <input type="password" id="pw" required>
+      <button class="primary" type="submit">Open</button>
+    </form>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="top">
+      <div>
+        <h1>Dad's reminders</h1>
+        <p class="sub" id="summary"></p>
+      </div>
+      <button id="refresh" type="button">Refresh</button>
+    </div>
+
+    <h2>Add a reminder</h2>
+    <form id="addForm" class="card">
+      <label for="newText">What should he see?</label>
+      <input type="text" id="newText" maxlength="120" placeholder="Take your morning tablets" required>
+      <label for="newDetail">Extra line (optional)</label>
+      <input type="text" id="newDetail" maxlength="200" placeholder="They are in the blue box by the kettle">
+      <label>How prominent?</label>
+      <div class="seg">
+        <label><input type="radio" name="newProm" value="big"><span>Big</span></label>
+        <label><input type="radio" name="newProm" value="normal" checked><span>Normal</span></label>
+        <label><input type="radio" name="newProm" value="quiet"><span>Quiet</span></label>
+      </div>
+      <button class="primary" type="submit">Add to his screen</button>
+    </form>
+
+    <h2>On his screen now</h2>
+    <div id="onScreen"></div>
+
+    <div id="waitingWrap" class="hidden">
+      <h2>Waiting (shown when a slot frees up)</h2>
+      <div id="waiting"></div>
+    </div>
+
+    <h2>History</h2>
+    <div id="history"></div>
+  </section>
+</main>
+<div id="msg"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = { reminders: [], maxOnScreen: 4 };
+let busy = false;
+
+function say(text, isError) {
+  const m = $('msg');
+  m.textContent = text;
+  m.className = isError ? 'err' : '';
+  m.style.display = 'block';
+  clearTimeout(say.t);
+  say.t = setTimeout(() => (m.style.display = 'none'), isError ? 6000 : 2500);
+}
+
+async function api(method, path, body) {
+  const res = await fetch('/api/family' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', 'X-Family-Password': localStorage.getItem('pw') || '' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) { localStorage.removeItem('pw'); showLogin(); throw new Error('Wrong password'); }
+  if (!res.ok) throw new Error(data.error || 'Request failed (' + res.status + ')');
+  return data;
+}
+
+function showLogin() {
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  $('who').value = localStorage.getItem('who') || '';
+}
+
+function when(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  return d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+function el(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') node.className = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) node.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids) if (kid != null) node.append(kid);
+  return node;
+}
+
+async function act(fn, done) {
+  if (busy) return;
+  busy = true;
+  try { await fn(); await load(); if (done) say(done); }
+  catch (e) { say(e.message, true); }
+  finally { busy = false; }
+}
+
+function activeCard(r, index, active) {
+  const onScreen = index < state.maxOnScreen;
+  const prom = el('select', {
+    onchange: (e) => act(() => api('PATCH', '/reminders/' + r.id, { prominence: e.target.value }), 'Changed'),
+  }, ...['big', 'normal', 'quiet'].map((p) => el('option', { value: p, selected: p === r.prominence }, p[0].toUpperCase() + p.slice(1))));
+
+  const swap = (other) => act(async () => {
+    await api('PATCH', '/reminders/' + r.id, { position: other.position });
+    await api('PATCH', '/reminders/' + other.id, { position: r.position });
+  }, 'Moved');
+
+  return el('div', { class: 'card ' + r.prominence + (onScreen ? '' : ' waiting') },
+    el('div', { class: 'slot' }, onScreen ? 'Slot ' + (index + 1) : 'Waiting'),
+    el('div', { class: 'text' }, r.text),
+    r.detail ? el('div', { class: 'detail' }, r.detail) : null,
+    el('div', { class: 'meta' }, 'Added' + (r.addedBy ? ' by ' + r.addedBy : '') + (r.createdAt ? ' on ' + when(r.createdAt) : '')),
+    el('div', { class: 'row' },
+      prom,
+      el('button', { type: 'button', disabled: index === 0, onclick: () => swap(active[index - 1]) }, 'Up'),
+      el('button', { type: 'button', disabled: index === active.length - 1, onclick: () => swap(active[index + 1]) }, 'Down'),
+      el('button', { type: 'button', onclick: () => {
+        const text = prompt('Reminder text', r.text);
+        if (text === null) return;
+        const detail = prompt('Extra line (can be empty)', r.detail);
+        if (detail === null) return;
+        act(() => api('PATCH', '/reminders/' + r.id, { text, detail }), 'Saved');
+      } }, 'Edit'),
+      el('button', { type: 'button', class: 'danger', onclick: () => {
+        if (confirm('Take "' + r.text + '" off his screen?')) {
+          act(() => api('PATCH', '/reminders/' + r.id, { status: 'removed' }), 'Removed');
+        }
+      } }, 'Remove'),
+    ),
+  );
+}
+
+function historyCard(r) {
+  const label = r.status === 'done' ? 'Dad marked this done' : 'Removed by family';
+  return el('div', { class: 'card' },
+    el('div', { class: 'text' }, r.text),
+    r.detail ? el('div', { class: 'detail' }, r.detail) : null,
+    el('div', { class: 'meta' }, label + (r.completedAt ? ' on ' + when(r.completedAt) : '') + (r.addedBy ? '. Added by ' + r.addedBy : '')),
+    el('div', { class: 'row' },
+      el('button', { type: 'button', onclick: () => act(() => api('PATCH', '/reminders/' + r.id, { status: 'active' }), 'Back on the list') }, 'Put back'),
+    ),
+  );
+}
+
+function render() {
+  const active = state.reminders.filter((r) => r.status === 'active');
+  const past = state.reminders
+    .filter((r) => r.status !== 'active')
+    .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
+    .slice(0, 50);
+  const shown = Math.min(active.length, state.maxOnScreen);
+  $('summary').textContent = shown + ' of ' + state.maxOnScreen + ' slots in use. His phone updates each time he unlocks it.';
+
+  $('onScreen').replaceChildren(...(active.length
+    ? active.slice(0, state.maxOnScreen).map((r, i) => activeCard(r, i, active))
+    : [el('div', { class: 'empty' }, 'Nothing on his screen. Add a reminder above.')]));
+
+  const waiting = active.slice(state.maxOnScreen);
+  $('waitingWrap').classList.toggle('hidden', waiting.length === 0);
+  $('waiting').replaceChildren(...waiting.map((r, i) => activeCard(r, i + state.maxOnScreen, active)));
+
+  $('history').replaceChildren(...(past.length
+    ? past.map(historyCard)
+    : [el('div', { class: 'empty' }, 'Nothing completed yet.')]));
+}
+
+async function load() {
+  state = await api('GET', '/reminders');
+  $('login').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  render();
+}
+
+$('loginForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  localStorage.setItem('who', $('who').value.trim());
+  localStorage.setItem('pw', $('pw').value);
+  load().catch((err) => say(err.message, true));
+});
+
+$('addForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  act(async () => {
+    await api('POST', '/reminders', {
+      text: $('newText').value,
+      detail: $('newDetail').value,
+      prominence: document.querySelector('input[name=newProm]:checked').value,
+      addedBy: localStorage.getItem('who') || '',
+    });
+    $('newText').value = '';
+    $('newDetail').value = '';
+  }, 'Added');
+});
+
+$('refresh').addEventListener('click', () => act(async () => {}, 'Up to date'));
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && localStorage.getItem('pw')) load().catch(() => {});
+});
+
+if (localStorage.getItem('pw')) load().catch((err) => say(err.message, true));
+else showLogin();
+</script>
+</body>
+</html>
