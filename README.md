@@ -1,6 +1,6 @@
 # Reminders Home
 
-A home screen for Dad's Android phone that shows up to 4 reminders set by the family.
+A home screen for Dad's Android phone that shows up to 7 reminders set by the family.
 
 | Part | Where | What it does |
 | --- | --- | --- |
@@ -43,9 +43,9 @@ A home screen for Dad's Android phone that shows up to 4 reminders set by the fa
 - The phone fetches the list every time the home screen appears (unlock, Home button) and every minute while it is showing.
 - With no signal it shows the last list it received. Completions are kept on the phone and sent when the connection returns.
 - To mark something done, Dad taps the reminder. A panel slides up with the full detail, **Not yet, keep it**, and a green button he must press and hold for 3 seconds. Letting go early cancels.
-- Only 4 reminders show. Extra ones wait in a queue and appear when a slot frees up.
+- Up to 7 reminders show. Order sets size: number 1 is large, 2 to 4 medium, 5 to 7 small. Extra ones wait in a queue and appear when a slot frees up.
 - **Settings panel on the phone:** hold any empty part of the home screen, including the date and clock (background photo, favourite apps, all apps, refresh reminders, connect reminders, default home app, phone settings).
-- The day of the week is the largest text on the screen, with the date and "morning", "afternoon", "evening" or "night" under it.
+- The clock is the largest text on the screen, then the day of the week, then the date with "morning", "afternoon", "evening" or "night" beside it.
 - The first line of a reminder's extra detail shows on the card. The rest shows when he taps it.
 - **All apps:** swipe up anywhere on the home screen, or tap the search bar. Swipe down from the top to go back home. The 4 apps he has used most lately are shown first.
 - **Search** finds apps first, then phone settings, then contacts (it asks permission the first time), then offers a Google search. Enter opens the top result.

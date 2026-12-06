@@ -17,6 +17,7 @@
   .card.big { background:var(--big); border-color:#e6c460; }
   .card.quiet { background:#eceef0; }
   .card.waiting { opacity:.75; border-style:dashed; }
+  .note { font-size:14px; color:var(--soft); margin:-4px 0 12px; }
   .text { font-size:19px; font-weight:650; overflow-wrap:anywhere; }
   .card.big .text { font-size:23px; }
   .card.quiet .text { font-size:16px; font-weight:500; }
@@ -81,19 +82,14 @@
       <input type="text" id="newText" maxlength="120" placeholder="Take your morning tablets" required>
       <label for="newDetail">Extra line (optional)</label>
       <input type="text" id="newDetail" maxlength="200" placeholder="They are in the blue box by the kettle">
-      <label>Photo (optional, shown large on his screen)</label>
+      <label>Photo (optional: shown on his home screen when it is reminder 1, and always when he opens it)</label>
       <div class="preview" id="newPreview"><img id="newPreviewImg" alt=""><button type="button" id="newPhotoRemove">Remove</button></div>
       <label class="pick" id="newPick"><input type="file" id="newPhoto" accept="image/*">Choose a photo</label>
-      <label>How prominent?</label>
-      <div class="seg">
-        <label><input type="radio" name="newProm" value="big"><span>Big</span></label>
-        <label><input type="radio" name="newProm" value="normal" checked><span>Normal</span></label>
-        <label><input type="radio" name="newProm" value="quiet"><span>Quiet</span></label>
-      </div>
       <button class="primary" type="submit">Add to his screen</button>
     </form>
 
     <h2>On his screen now</h2>
+    <p class="note">Order sets size: 1 is large, 2 to 4 medium, 5 to 7 small. New reminders go to the end. Use Up and Down to change the order.</p>
     <div id="onScreen"></div>
 
     <div id="waitingWrap" class="hidden">
@@ -109,7 +105,7 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-let state = { reminders: [], maxOnScreen: 4 };
+let state = { reminders: [], maxOnScreen: 7 };
 let busy = false;
 let newPhoto = null; // { data, type, preview } waiting to be added with a new reminder
 
@@ -206,23 +202,22 @@ async function act(fn, done) {
 
 function activeCard(r, index, active) {
   const onScreen = index < state.maxOnScreen;
-  const prom = el('select', {
-    onchange: (e) => act(() => api('PATCH', '/reminders/' + r.id, { prominence: e.target.value }), 'Changed'),
-  }, ...['big', 'normal', 'quiet'].map((p) => el('option', { value: p, selected: p === r.prominence }, p[0].toUpperCase() + p.slice(1))));
+  // Order sets size on his phone: 1 large, 2 to 4 medium, 5 to 7 small.
+  const size = index === 0 ? 'big' : index <= 3 ? 'normal' : 'quiet';
+  const sizeName = { big: 'large', normal: 'medium', quiet: 'small' }[size];
 
   const swap = (other) => act(async () => {
     await api('PATCH', '/reminders/' + r.id, { position: other.position });
     await api('PATCH', '/reminders/' + other.id, { position: r.position });
   }, 'Moved');
 
-  return el('div', { class: 'card ' + r.prominence + (onScreen ? '' : ' waiting') },
-    el('div', { class: 'slot' }, onScreen ? 'Slot ' + (index + 1) : 'Waiting'),
+  return el('div', { class: 'card ' + (onScreen ? size : 'waiting') },
+    el('div', { class: 'slot' }, onScreen ? (index + 1) + ' · ' + sizeName : 'Waiting'),
     r.image ? el('img', { class: 'photo', src: r.image, alt: '' }) : null,
     el('div', { class: 'text' }, r.text),
     r.detail ? el('div', { class: 'detail' }, r.detail) : null,
     el('div', { class: 'meta' }, 'Added' + (r.addedBy ? ' by ' + r.addedBy : '') + (r.createdAt ? ' on ' + when(r.createdAt) : '')),
     el('div', { class: 'row' },
-      prom,
       el('button', { type: 'button', disabled: index === 0, onclick: () => swap(active[index - 1]) }, 'Up'),
       el('button', { type: 'button', disabled: index === active.length - 1, onclick: () => swap(active[index + 1]) }, 'Down'),
       el('button', { type: 'button', onclick: () => {
@@ -313,7 +308,6 @@ $('addForm').addEventListener('submit', (e) => {
       text: $('newText').value,
       detail: $('newDetail').value,
       image,
-      prominence: document.querySelector('input[name=newProm]:checked').value,
       addedBy: localStorage.getItem('who') || '',
     });
     $('newText').value = '';

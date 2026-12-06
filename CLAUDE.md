@@ -1,6 +1,6 @@
 # Reminders Home
 
-An Android home screen launcher for Nick's dad, who has Alzheimer's. It shows up to 4 reminders
+An Android home screen launcher for Nick's dad, who has Alzheimer's. It shows up to 7 reminders
 that the family (Nick, his mum, his brother) set from a web page. Dad cannot add reminders. He can
 only mark one as done, and that must be deliberate.
 
@@ -18,7 +18,7 @@ on purpose. Do not restore it.
 | Installable APK | `web/reminders-home.apk` | Served by Netlify so the phone can download it. |
 
 Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `Image` (a photo's web address), `Prominence`
-(`big` / `normal` / `quiet`), `Position`, `Status` (`active` / `done` / `removed`), `Added by`,
+(`big` / `normal` / `quiet`, no longer used: order now sets size), `Position`, `Status` (`active` / `done` / `removed`), `Added by`,
 `Created at`, `Completed at`.
 
 ## How the pieces talk
@@ -33,15 +33,17 @@ Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `
 ## Behaviour that must not regress
 
 - Marking done is never a single tap. It needs a confirmation step plus a 3-second press and hold. Letting go cancels.
-- Only the first 4 active reminders (by `Position`) reach the phone. The rest wait in a queue.
+- Only the first 7 active reminders (by `Position`) reach the phone (`MAX_ON_SCREEN` in `api.js` and `Data.kt`). The rest wait in a queue.
+- Order sets size on the phone: reminder 1 is large (amber), 2 to 4 medium, 5 to 7 small.
 - The phone fetches on every resume (unlock, Home button) and every 60 seconds while visible. There is no push or background job.
 - Offline: the phone shows the last list. Completions are stored on the phone and sent later. The list is
   only replaced after every stored completion has reached the server, so a finished reminder never reappears.
 - The API only completes a reminder whose status is `active`, so a late retry cannot undo a family "Put back".
 - Back does nothing on the home screen. Holding any empty part of the home screen (the date and clock count as
   empty; reminders, the search bar and the dock do not) opens the Settings panel. There is no hidden clock hold any more.
-- The day of the week is the largest text on screen, then the date with the part of the day (morning, afternoon,
-  evening, night), then the time. Knowing the day matters most to Dad: keep it the most prominent thing.
+- Home screen order, most important first (Nick's call): the clock (largest text on screen), the day of the week,
+  the date with the part of the day (morning, afternoon, evening, night), reminder 1, reminders 2 to 4,
+  reminders 5 to 7, the search bar, then the app row at the very bottom (search stays above the apps).
 - The app works as a plain launcher before it is connected: no setup screen blocks it. The site address and
   device key are entered later from the Settings panel (Connect reminders). Nothing secret is compiled into the APK.
 
@@ -89,7 +91,7 @@ cp app/build/outputs/apk/release/app-release.apk ../web/reminders-home.apk
   launches fade (half weight after 3 days). Stored on the phone only. It also orders app search results. Search order is fixed: apps, then a hand-made list
   of settings shortcuts (Android has no public settings search), then contacts (asks for READ_CONTACTS the
   first time), then "Search Google". Enter opens the first result.
-- Reminder photos: shown as a banner on big and normal cards (not quiet ones) and large in the panel. The phone
+- Reminder photos: shown as a banner only on reminder 1 (the large card) and large in the panel. The phone
   keeps a copy of each in its cache folder (`Images`), so they show offline.
 - Background photo: Dad picks one of his own photos (hold an empty part of the home screen, search
   "Background photo", or the Settings panel). It is stored on the phone only (`Background`), with a dark shade over it.

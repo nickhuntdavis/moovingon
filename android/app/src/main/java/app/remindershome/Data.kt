@@ -7,6 +7,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.time.Instant
 
+/** How many reminders the home screen shows. The API sends the same number. */
+const val MAX_ON_SCREEN = 7
+
 data class Reminder(
     val id: Int,
     val text: String,
@@ -115,7 +118,7 @@ class Store(context: Context) {
     /** What he should see now: the last known list without anything he has already completed. */
     fun visible(): List<Reminder> {
         val done = pending.keys
-        return cached.filter { it.id !in done }.take(4)
+        return cached.filter { it.id !in done }.take(MAX_ON_SCREEN)
     }
 }
 

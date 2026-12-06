@@ -110,7 +110,7 @@ class MainActivity : Activity() {
             addView(list)
         }
         val scrollParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        scrollParams.topMargin = dp(22)
+        scrollParams.topMargin = dp(18)
         root.addView(scroll, scrollParams)
         // Swipe up opens all apps, unless the reminders are scrolled and can still scroll down.
         root.canSwipe = { sheet?.isShowing != true && !scroll.canScrollVertically(1) }
@@ -269,8 +269,8 @@ class MainActivity : Activity() {
     // ---------- Header: date and big clock ----------
 
     /**
-     * Day, date and time. The day of the week is the biggest thing on the screen: knowing what day it is
-     * helps Dad most. "Morning", "afternoon", "evening" or "night" sits beside the date.
+     * Time, day and date, in that order of importance. The clock is the biggest thing on the screen, then the day
+     * of the week, then the date with "morning", "afternoon", "evening" or "night" beside it.
      */
     private fun buildHeader(): View {
         val box = LinearLayout(this).apply {
@@ -278,42 +278,42 @@ class MainActivity : Activity() {
             setPadding(dp(4), 0, dp(4), 0)
         }
         box.addView(TextClock(this).apply {
-            format12Hour = "EEEE"
-            format24Hour = "EEEE"
-            textSize = 44f
-            letterSpacing = -0.02f
+            format12Hour = "h:mm"
+            format24Hour = "HH:mm"
+            textSize = 72f
+            letterSpacing = -0.03f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             includeFontPadding = false
             setTextColor(Color.WHITE)
         })
+        box.addView(TextClock(this).apply {
+            format12Hour = "EEEE"
+            format24Hour = "EEEE"
+            textSize = 34f
+            letterSpacing = -0.01f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            includeFontPadding = false
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(10), 0, 0)
+        })
         val dateRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, 0)
+            setPadding(0, dp(6), 0, 0)
         }
         dateRow.addView(TextClock(this).apply {
             format12Hour = "d MMMM"
             format24Hour = "d MMMM"
-            textSize = 24f
+            textSize = 22f
             typeface = medium
             setTextColor(DATE)
         })
         partOfDay = TextView(this).apply {
-            textSize = 24f
+            textSize = 22f
             typeface = medium
             setTextColor(AMBER)
         }
         dateRow.addView(partOfDay)
         box.addView(dateRow)
-        box.addView(TextClock(this).apply {
-            format12Hour = "h:mm a"
-            format24Hour = "HH:mm"
-            textSize = 40f
-            letterSpacing = -0.02f
-            typeface = regular
-            includeFontPadding = false
-            setTextColor(BODY)
-            setPadding(0, dp(10), 0, 0)
-        })
         updatePartOfDay()
         return box
     }
@@ -482,12 +482,12 @@ class MainActivity : Activity() {
                     })
                 }
             }
-            for (reminder in reminders) {
+            reminders.forEachIndexed { index, reminder ->
                 val params = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 )
-                params.bottomMargin = dp(10)
-                list.addView(buildCard(reminder), params)
+                params.bottomMargin = dp(8)
+                list.addView(buildCard(reminder, sizeFor(index)), params)
             }
         }
         updateStatus()
@@ -510,11 +510,18 @@ class MainActivity : Activity() {
         Images.load(this@MainActivity, url, this)
     }
 
-    private fun buildCard(reminder: Reminder): View {
-        val card = buildCardRow(reminder)
-        // Quiet reminders stay small: their photo only shows when opened.
-        if (reminder.image.isBlank() || reminder.prominence == "quiet") return card
-        val big = reminder.prominence == "big"
+    /** Order sets size: number 1 is large, 2 to 4 medium, 5 to 7 small. */
+    private fun sizeFor(index: Int) = when (index) {
+        0 -> "big"
+        in 1..3 -> "normal"
+        else -> "quiet"
+    }
+
+    private fun buildCard(reminder: Reminder, size: String): View {
+        val card = buildCardRow(reminder, size)
+        // Only the first (large) reminder shows its photo on the home screen. The others show it when opened.
+        if (reminder.image.isBlank() || size != "big") return card
+        val big = true
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             isClickable = true
@@ -523,7 +530,7 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(10), dp(10), 0)
         }
         column.addView(photoView(reminder.image, if (big) 18f else 14f),
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (big) 170 else 120)))
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)))
         // The text row sits under the photo, inside the same card.
         card.background = null
         card.setPadding(dp(10), dp(if (big) 14 else 12), dp(6), dp(if (big) 16 else 14))
@@ -531,9 +538,9 @@ class MainActivity : Activity() {
         return column
     }
 
-    private fun buildCardRow(reminder: Reminder): LinearLayout {
-        val big = reminder.prominence == "big"
-        val quiet = reminder.prominence == "quiet"
+    private fun buildCardRow(reminder: Reminder, size: String): LinearLayout {
+        val big = size == "big"
+        val quiet = size == "quiet"
         val short = shortLine(reminder)
 
         val card = LinearLayout(this).apply {

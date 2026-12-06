@@ -9,7 +9,7 @@
 
 const crypto = require('crypto');
 
-const MAX_ON_SCREEN = 4;
+const MAX_ON_SCREEN = 7;
 const PROMINENCES = ['big', 'normal', 'quiet'];
 const STATUSES = ['active', 'done', 'removed'];
 
