@@ -1,8 +1,8 @@
 # Reminders Home
 
 An Android home screen launcher for Nick's dad, who has Alzheimer's. It shows up to 7 reminders
-that the family (Nick, his mum, his brother) set from a web page. Dad cannot add reminders. He can
-only mark one as done, and that must be deliberate.
+that the family (Nick, his mum, his brother) set from a web page or the family app. Dad can add his own
+(the "+" in the dock) and mark one as done, and marking done must be deliberate.
 
 This repo used to hold an unrelated moving-sale site ("Take Nick's Stuff"). That code was removed
 on purpose. Do not restore it.
@@ -25,7 +25,8 @@ column), so the API clears a value with `null`, never `''`.
 
 ## How the pieces talk
 
-- Phone: `GET /api/device/reminders` and `POST /api/device/complete`, header `X-Device-Key`.
+- Phone: `GET /api/device/reminders`, `POST /api/device/reminders` (Dad's own: `text`, `top`, `createdAt`; added by "Dad";
+  a repeat of the same text by Dad within 24 hours is ignored, so retries never double up) and `POST /api/device/complete`, header `X-Device-Key`.
 - Family page and family app: `GET/POST /api/family/reminders`, `PATCH /api/family/reminders/:id`, `POST /api/family/upload`, header `X-Family-Password`.
   Android's HTTP client cannot send PATCH, so the family app sends POST with `X-HTTP-Method-Override: PATCH`, which the API accepts.
 - Photos: the family page shrinks them to 1600 px JPEG, the API stores them with Baserow's file upload and saves
@@ -39,8 +40,9 @@ column), so the API clears a value with `null`, never `''`.
 - Only the first 7 active reminders (by `Position`) reach the phone (`MAX_ON_SCREEN` in `api.js` and `Data.kt`). The rest wait in a queue.
 - Order sets size on the phone: reminder 1 is large (amber), 2 to 4 medium, 5 to 7 small.
 - The phone fetches on every resume (unlock, Home button) and every 60 seconds while visible. There is no push or background job.
-- Offline: the phone shows the last list. Completions are stored on the phone and sent later. The list is
-  only replaced after every stored completion has reached the server, so a finished reminder never reappears.
+- Offline: the phone shows the last list. Completions and Dad's own new reminders (`Store.pendingAdds`, shown at once
+  with negative ids) are stored on the phone and sent later. The list is only replaced after all of them have reached
+  the server, so a finished reminder never reappears and a new one never vanishes.
 - The API only completes a reminder whose status is `active`, so a late retry cannot undo a family "Put back".
 - Back does nothing on the home screen. Holding any empty part of the home screen (the date and clock count as
   empty; reminders, the search bar and the dock do not) opens the Settings panel. There is no hidden clock hold any more.
@@ -81,10 +83,12 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
   by hand. Change the canvas first, then the code, so the two stay in step.
 - Current design: dark (graphite `#0D0E11`, amber `#F6C445` for "big" reminders, green `#34D399` for done),
   large clock, reminder cards with no button (tap opens a bottom sheet with the full detail, who added it
-  and when, "Not yet, keep it" and the hold-to-confirm control), and a dock of up to 10 apps in two rows of 5.
+  and when, "Not yet, keep it" and the hold-to-confirm control), and a dock of two rows of 5: up to 9 favourite
+  apps plus Dad's "Add" button (a dashed amber "+"), always the first place of the second row once reminders are
+  connected. It opens a panel: "What do you want to remember?", then "Put it at the top" or "Put it at the bottom".
 - The card subtitle is the first line of `Detail`. The sheet shows all of it.
 - The dock defaults to one row of 5 (Phone, WhatsApp, Messages, Camera, Photos), skipping any not installed.
-  A second row only appears when a 6th favourite is added (10 at most). The family can choose their own from the hidden menu ("Choose dock apps").
+  The second row holds the "Add" button and favourites 6 to 9. The family can choose their own from the hidden menu ("Choose dock apps").
 - Favourites (the dock) can also be changed by holding an app: in the dock ("Remove from favourites") or in
   All apps ("Add to favourites"). The first change turns the default set into a stored list (`Store.dockApps`);
   `NO_FAVOURITES` marks a deliberately empty dock.

@@ -20,6 +20,9 @@ data class Reminder(
     val image: String = "",
 )
 
+/** A reminder Dad typed himself, waiting to be sent. [top]: he chose to put it at the top of the list. */
+data class NewReminder(val text: String, val top: Boolean, val createdAt: String)
+
 /** Everything kept on the phone: connection settings, the last list, and unsent completions. */
 class Store(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("store", Context.MODE_PRIVATE)
@@ -115,10 +118,45 @@ class Store(context: Context) {
         pending = pending - id
     }
 
-    /** What he should see now: the last known list without anything he has already completed. */
+    /**
+     * Reminders Dad added himself that have not reached the server yet, oldest first. Each is shown on his
+     * screen straight away (with a made-up negative id) and sent on the next sync.
+     */
+    var pendingAdds: List<NewReminder>
+        get() {
+            val array = JSONArray(prefs.getString("pendingAdds", "[]") ?: "[]")
+            return (0 until array.length()).map {
+                val o = array.getJSONObject(it)
+                NewReminder(o.getString("text"), o.optBoolean("top"), o.getString("createdAt"))
+            }
+        }
+        set(value) {
+            val array = JSONArray()
+            value.forEach { array.put(JSONObject().put("text", it.text).put("top", it.top).put("createdAt", it.createdAt)) }
+            prefs.edit().putString("pendingAdds", array.toString()).apply()
+        }
+
+    @Synchronized
+    fun addPendingAdd(text: String, top: Boolean) {
+        pendingAdds = pendingAdds + NewReminder(text, top, Instant.now().toString())
+    }
+
+    @Synchronized
+    fun removePendingAdd(createdAt: String) {
+        pendingAdds = pendingAdds.filter { it.createdAt != createdAt }
+    }
+
+    /**
+     * What he should see now: the last known list without anything he has already completed, plus his own
+     * new reminders that are still on their way to the server.
+     */
     fun visible(): List<Reminder> {
         val done = pending.keys
-        return cached.filter { it.id !in done }.take(MAX_ON_SCREEN)
+        val mine = pendingAdds.mapIndexed { i, n ->
+            Reminder(-(i + 1), n.text, "", "normal", "Dad", n.createdAt)
+        }
+        val (top, bottom) = mine.partition { r -> pendingAdds.first { it.createdAt == r.createdAt }.top }
+        return (top.reversed() + cached.filter { it.id !in done } + bottom).take(MAX_ON_SCREEN)
     }
 }
 
@@ -154,6 +192,20 @@ object Api {
             if (code != 200) throw IllegalStateException("The server answered $code")
             val body = connection.inputStream.bufferedReader().use { it.readText() }
             return parseReminders(JSONObject(body).getJSONArray("reminders").toString())
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** Sends one of Dad's own reminders. True once the server has it. */
+    fun add(store: Store, reminder: NewReminder): Boolean {
+        val connection = open(store, "/reminders", "POST")
+        try {
+            connection.doOutput = true
+            val body = JSONObject().put("text", reminder.text).put("top", reminder.top)
+                .put("createdAt", reminder.createdAt).toString()
+            connection.outputStream.use { it.write(body.toByteArray()) }
+            return connection.responseCode == 200
         } finally {
             connection.disconnect()
         }

@@ -53,6 +53,7 @@ iPhones use the family web page instead.
 - The phone fetches the list every time the home screen appears (unlock, Home button) and every minute while it is showing.
 - With no signal it shows the last list it received. Completions are kept on the phone and sent when the connection returns.
 - To mark something done, Dad taps the reminder. A panel slides up with the full detail, **Not yet, keep it**, and a green button he must press and hold for 3 seconds. Letting go early cancels.
+- Dad can add his own: the dashed **+ Add** button in the dock (first place of the second row). He types or speaks it, then chooses **Put it at the top** or **Put it at the bottom**. It shows as added by Dad.
 - Up to 7 reminders show. Order sets size: number 1 is large, 2 to 4 medium, 5 to 7 small. Extra ones wait in a queue and appear when a slot frees up.
 - **Settings panel on the phone:** hold any empty part of the home screen, including the date and clock (background photo, favourite apps, all apps, refresh reminders, connect reminders, default home app, phone settings).
 - The clock is the largest text on the screen, on the left. To its right: "Sunday afternoon" on one line (the day in colour), with the date under it.

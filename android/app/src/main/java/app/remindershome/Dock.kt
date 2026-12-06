@@ -10,7 +10,8 @@ import android.provider.MediaStore
 /** One app in the dock at the bottom of the home screen. */
 class DockApp(val label: String, val intent: Intent, val icon: Drawable?, val key: String?)
 
-const val DOCK_SIZE = 10
+/** Favourite apps. The dock has 10 places: the 6th (first of the second row) is Dad's "Add" button. */
+const val DOCK_SIZE = 9
 const val DEFAULT_DOCK_SIZE = 5
 
 /**

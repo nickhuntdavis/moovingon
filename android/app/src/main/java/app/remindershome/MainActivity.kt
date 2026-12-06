@@ -753,7 +753,8 @@ class MainActivity : Activity() {
 
         hold.onHeld = {
             dialog.setCancelable(false)
-            store.addPending(reminder.id)
+            // One of his own that has not reached the server yet: just drop it from the queue.
+            if (reminder.id < 0) store.removePendingAdd(reminder.createdAt) else store.addPending(reminder.id)
             sync()
             showThanks(dialog, panel, reminder)
         }
@@ -803,18 +804,21 @@ class MainActivity : Activity() {
         background.execute {
             var error: String? = null
             try {
+                for (mine in store.pendingAdds) {
+                    if (Api.add(store, mine)) store.removePendingAdd(mine.createdAt)
+                }
                 for ((id, time) in store.pending) {
                     if (Api.complete(store, id, time)) store.removePending(id)
                 }
-                // Only replace the list once every completion has reached the server,
-                // otherwise a finished reminder could come back on screen.
-                if (store.pending.isEmpty()) {
+                // Only replace the list once every completion and every new reminder of his has reached the
+                // server, otherwise a finished reminder could come back, or a new one disappear.
+                if (store.pending.isEmpty() && store.pendingAdds.isEmpty()) {
                     store.cached = Api.fetch(store)
                     store.lastSync = System.currentTimeMillis()
                     // Keep photos on the phone so they still show offline.
                     Images.keepOnly(this, store.cached.map { it.image })
                 } else {
-                    error = "Waiting to send a completed reminder"
+                    error = "Waiting to send changes"
                 }
             } catch (e: Exception) {
                 error = e.message ?: "No connection"
@@ -849,13 +853,141 @@ class MainActivity : Activity() {
         status.visibility = View.VISIBLE
     }
 
-    // ---------- The dock: up to 10 apps, two rows of 5 ----------
+    // ---------- Dad's own reminders ----------
+
+    /** The panel behind the dock's "+": he types (or speaks) a reminder and puts it at the top or the bottom. */
+    private fun addReminderPanel() {
+        if (sheet?.isShowing == true) return
+        val dialog = Dialog(this)
+        dialog.setCanceledOnTouchOutside(true)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = sheetBackground()
+            setPadding(dp(24), dp(10), dp(24), dp(20))
+        }
+        val handleBar = View(this).apply { background = rounded(HANDLE, null, 2f) }
+        val handleParams = LinearLayout.LayoutParams(dp(40), dp(4))
+        handleParams.gravity = Gravity.CENTER_HORIZONTAL
+        handleParams.bottomMargin = dp(20)
+        panel.addView(handleBar, handleParams)
+        panel.addView(TextView(this).apply {
+            text = "NEW REMINDER"
+            textSize = 12f
+            typeface = medium
+            letterSpacing = 0.12f
+            setTextColor(AMBER)
+        })
+        val title = TextView(this).apply {
+            text = "What do you want to remember?"
+            textSize = 26f
+            typeface = medium
+            setTextColor(TEXT)
+            setPadding(0, dp(8), 0, dp(14))
+        }
+        panel.addView(title)
+        val words = android.widget.EditText(this).apply {
+            hint = "Type here, or tap the microphone"
+            textSize = 18f
+            setTextColor(TEXT)
+            setHintTextColor(MUTED)
+            background = rounded(TILE, LINE, 16f)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            maxLines = 4
+            filters = arrayOf(android.text.InputFilter.LengthFilter(200))
+        }
+        panel.addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        fun add(top: Boolean) {
+            val text = words.text.toString().trim()
+            if (text.isEmpty()) {
+                title.text = "Write something first"
+                return
+            }
+            store.addPendingAdd(text, top)
+            dialog.dismiss()
+            render(force = true)
+            sync()
+            Toast.makeText(this, "Added: $text", Toast.LENGTH_LONG).show()
+        }
+        fun bigButton(label: String, fill: Int, ink: Int, action: () -> Unit) = TextView(this).apply {
+            text = label
+            textSize = 16f
+            typeface = medium
+            gravity = Gravity.CENTER
+            setTextColor(ink)
+            background = rounded(fill, null, 18f)
+            isClickable = true
+            setOnClickListener { action() }
+        }
+        val topParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56))
+        topParams.topMargin = dp(18)
+        panel.addView(bigButton("Put it at the top", AMBER, AMBER_INK) { add(top = true) }, topParams)
+        val bottomParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56))
+        bottomParams.topMargin = dp(10)
+        panel.addView(bigButton("Put it at the bottom", TEXT, BG) { add(top = false) }, bottomParams)
+        val cancel = TextView(this).apply {
+            text = "Cancel"
+            textSize = 15f
+            typeface = medium
+            gravity = Gravity.CENTER
+            setTextColor(MUTED)
+            isClickable = true
+            setOnClickListener { dialog.dismiss() }
+        }
+        panel.addView(cancel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).also { it.topMargin = dp(6) })
+
+        dialog.setOnDismissListener { if (sheet === dialog) sheet = null; render() }
+        sheet = dialog
+        // Open with the keyboard up, and keep the buttons above it.
+        dialog.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
+        showAsSheet(dialog, panel)
+        words.requestFocus()
+    }
+
+    // ---------- The dock: up to 9 apps and the "Add" button, two rows of 5 ----------
 
     private fun buildDock() {
         dock.removeAllViews()
         val apps = dockApps(this, store)
-        dock.visibility = if (apps.isEmpty()) View.GONE else View.VISIBLE
-        for ((index, app) in apps.withIndex()) {
+        // Dad's "Add" button always takes the first place of the second row, once reminders are connected.
+        val withAdd = store.isConfigured
+        val cells = if (withAdd) maxOf(6, apps.size + 1) else apps.size
+        dock.visibility = if (cells == 0) View.GONE else View.VISIBLE
+        if (withAdd) {
+            val add = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                isClickable = true
+                setOnClickListener { addReminderPanel() }
+            }
+            add.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_plus)
+                imageTintList = ColorStateList.valueOf(AMBER)
+                background = GradientDrawable().apply {
+                    setColor(TILE); cornerRadius = dpf(15f)
+                    setStroke(dp(2), AMBER, dpf(4f), dpf(3f))
+                }
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+            add.addView(TextView(this).apply {
+                text = "Add"
+                textSize = 11f
+                typeface = medium
+                setTextColor(QUIET)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(6), 0, 0)
+            })
+            val params = GridLayout.LayoutParams(GridLayout.spec(1), GridLayout.spec(0, 1f))
+            params.width = 0
+            params.setMargins(dp(2), 0, dp(2), 0)
+            dock.addView(add, params)
+        }
+        for ((i, app) in apps.withIndex()) {
+            val index = if (withAdd && i >= 5) i + 1 else i
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -884,8 +1016,8 @@ class MainActivity : Activity() {
                 GridLayout.spec(index / 5), GridLayout.spec(index % 5, 1f)
             )
             params.width = 0
-            // A second row only exists once there are more than 5 favourites.
-            params.setMargins(dp(2), 0, dp(2), if (index < 5 && apps.size > 5) dp(14) else 0)
+            // A second row only exists once there are more than 5 cells.
+            params.setMargins(dp(2), 0, dp(2), if (index < 5 && cells > 5) dp(14) else 0)
             dock.addView(cell, params)
         }
     }

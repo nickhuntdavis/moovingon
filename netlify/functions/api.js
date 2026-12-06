@@ -155,6 +155,33 @@ exports.handler = async (event) => {
             })),
         });
       }
+      if (method === 'POST' && path === '/device/reminders') {
+        // Dad adds his own reminder, at the top or the bottom of the list.
+        const text = String(body.text || '').trim().slice(0, 200);
+        if (!text) return json(400, { error: 'The reminder needs some text' });
+        const all = await listAll();
+        // A retry after a lost answer must not add it twice.
+        const since = Date.now() - 24 * 60 * 60 * 1000;
+        const twin = all.find((r) => r.status === 'active' && r.addedBy === 'Dad' && r.text === text &&
+          Date.parse(r.createdAt) > since);
+        if (twin) return json(200, { ok: true, id: twin.id });
+        const active = all.filter((r) => r.status === 'active');
+        const position = body.top && active.length
+          ? Math.min(...active.map((r) => r.position)) - 1
+          : nextPosition(all);
+        const row = await baserow('POST', '', {
+          Text: text,
+          Detail: String(body.detail || '').trim(),
+          Image: '',
+          Prominence: 'normal',
+          Position: String(position),
+          Status: 'active',
+          'Added by': 'Dad',
+          'Created at': body.createdAt || new Date().toISOString(),
+          'Completed at': null,
+        });
+        return json(200, { ok: true, id: fromRow(row).id });
+      }
       if (method === 'POST' && path === '/device/complete') {
         const id = Number(body.id);
         if (!id) return json(400, { error: 'Missing id' });

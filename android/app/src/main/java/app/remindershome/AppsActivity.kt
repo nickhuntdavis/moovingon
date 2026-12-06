@@ -15,7 +15,7 @@ import android.widget.Toast
 
 /**
  * Every installed app, for the family (reached from the hidden menu).
- * With [PICK_DOCK] it becomes a picker for the 10 dock apps instead.
+ * With [PICK_DOCK] it becomes a picker for the dock's favourite apps instead.
  */
 class AppsActivity : Activity() {
     companion object {
