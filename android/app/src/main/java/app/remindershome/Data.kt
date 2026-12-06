@@ -18,6 +18,8 @@ data class Reminder(
     val addedBy: String = "",
     val createdAt: String = "",
     val image: String = "",
+    /** WhatsApp number (digits only) of whoever added it, or "" if the family has not given one. */
+    val phone: String = "",
 )
 
 /** A reminder Dad typed himself, waiting to be sent. [top]: he chose to put it at the top of the list. */
@@ -50,11 +52,19 @@ class Store(context: Context) {
                     JSONObject().put("id", it.id).put("text", it.text)
                         .put("detail", it.detail).put("prominence", it.prominence)
                         .put("addedBy", it.addedBy).put("createdAt", it.createdAt)
-                        .put("image", it.image)
+                        .put("image", it.image).put("phone", it.phone)
                 )
             }
             prefs.edit().putString("cache", array.toString()).apply()
         }
+
+    /**
+     * Ids of the reminders on his screen the last time he looked, so new ones can be shown off once.
+     * Null until the first list has been shown (nothing counts as new then).
+     */
+    var seenIds: Set<Int>?
+        get() = prefs.getString("seenIds", null)?.split(",")?.filter { it.isNotBlank() }?.map { it.toInt() }?.toSet()
+        set(value) = prefs.edit().putString("seenIds", value?.joinToString(",")).apply()
 
     /** Dock apps chosen by the family, as "package/activity". Empty means the default set. */
     var dockApps: List<String>
@@ -166,7 +176,7 @@ fun parseReminders(json: String): List<Reminder> {
         val o = array.getJSONObject(it)
         Reminder(
             o.getInt("id"), o.optString("text"), o.optString("detail"), o.optString("prominence", "normal"),
-            o.optString("addedBy"), o.optString("createdAt"), o.optString("image"),
+            o.optString("addedBy"), o.optString("createdAt"), o.optString("image"), o.optString("phone"),
         )
     }
 }

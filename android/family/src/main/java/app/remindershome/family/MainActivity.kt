@@ -44,7 +44,7 @@ class MainActivity : Activity() {
         private const val TILE = 0xFF22252C.toInt()       // photo placeholder, fields
         private const val AMBER = 0xFFF6C445.toInt()      // reminder 1, main buttons
         private const val AMBER_INK = 0xFF1A1405.toInt()
-        private const val AMBER_SUB = 0xFF4A3B08.toInt()
+        private const val AMBER_SUB = 0xB30D0E11.toInt()   // soft dark text on reminder 1 (any day colour)
         private const val GO = 0xFF34D399.toInt()         // done, success
         private const val STOP = 0xFFF87171.toInt()
         private const val PICK_NEW_PHOTO = 1
@@ -66,10 +66,15 @@ class MainActivity : Activity() {
     private lateinit var onScreen: LinearLayout
     private lateinit var waiting: LinearLayout
     private lateinit var history: LinearLayout
+    private lateinit var doneToday: LinearLayout
+    private lateinit var later: LinearLayout
+    private lateinit var newRepeatButton: TextView
     private lateinit var summary: TextView
 
     private var items: List<Item> = emptyList()
     private var maxOnScreen = 7
+    private var today = ""
+    private var newRepeat = ""
     private var newPhoto: ByteArray? = null
     private var photoFor: Item? = null
     private var busy = false
@@ -100,6 +105,8 @@ class MainActivity : Activity() {
         column.addView(connectBox)
 
         listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        doneToday = vertical()
+        listBox.addView(doneToday)
         listBox.addView(buildAddForm())
         listBox.addView(heading("On his screen now"))
         summary = text("", 14f, SOFT).apply { setPadding(0, 0, 0, dp(10)) }
@@ -108,6 +115,8 @@ class MainActivity : Activity() {
         listBox.addView(onScreen)
         waiting = vertical()
         listBox.addView(waiting)
+        later = vertical()
+        listBox.addView(later)
         history = vertical()
         listBox.addView(history)
         column.addView(listBox)
@@ -285,6 +294,10 @@ class MainActivity : Activity() {
             if (newPhoto != null) setNewPhoto(null) else pickPhoto(PICK_NEW_PHOTO)
         }
         box.addView(newPhotoButton, gap(box, 10))
+        newRepeatButton = button("Repeat: doesn't repeat", primary = false) {
+            chooseRepeat(newRepeat) { newRepeat = it; newRepeatButton.text = "Repeat: " + repeatText(it).lowercase(Locale.UK) }
+        }
+        box.addView(newRepeatButton, gap(box, 10))
         box.addView(button("Add to his screen", primary = true) { addReminder() }, gap(box, 10))
         return box
     }
@@ -307,10 +320,14 @@ class MainActivity : Activity() {
         if (words.isEmpty()) { say("Write what he should see first.", true); return }
         val detail = newDetail.text.toString().trim()
         val photo = newPhoto
+        val repeat = newRepeat
         act("Added. It is on the end of the list.") { api ->
             val image = if (photo == null) "" else api.upload(Base64.encodeToString(photo, Base64.NO_WRAP))
-            api.add(words, detail, image, settings.name)
-            main.post { newText.setText(""); newDetail.setText(""); setNewPhoto(null) }
+            api.add(words, detail, image, settings.name, repeat)
+            main.post {
+                newText.setText(""); newDetail.setText(""); setNewPhoto(null)
+                newRepeat = ""; newRepeatButton.text = "Repeat: doesn't repeat"
+            }
         }
     }
 
@@ -372,8 +389,8 @@ class MainActivity : Activity() {
         work.execute {
             val result = try { Result.success(api.list()) } catch (e: Exception) { Result.failure(e) }
             main.post {
-                result.onSuccess { (list, max) ->
-                    items = list; maxOnScreen = max
+                result.onSuccess { listing ->
+                    items = listing.items; maxOnScreen = listing.maxOnScreen; today = listing.today
                     render()
                     if (!quiet) say("")
                 }.onFailure { say(it.message ?: "Could not update", true) }
@@ -382,8 +399,32 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        val active = items.filter { it.status == "active" }
+        // On his screen: active and due now. Repeating ones that have not come round yet (or are done) wait below.
+        val active = items.filter { it.status == "active" && it.due }
+        val notNow = items.filter { it.status == "active" && !it.due }
         val past = items.filter { it.status != "active" }.sortedByDescending { it.completedAt }
+
+        doneToday.removeAllViews()
+        doneToday.addView(heading("Done today").apply { setPadding(0, dp(20), 0, dp(6)) })
+        val doneNow = past.filter { it.status == "done" && localDay(it.completedAt) == today }
+        if (doneNow.isEmpty()) doneToday.addView(text("Nothing ticked off yet today.", 15f, SOFT).apply { setPadding(0, 0, 0, dp(14)) })
+        doneNow.forEach { done ->
+            val line = vertical().apply {
+                background = rounded(CARD, LINE, 18)
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+            }
+            line.addView(text(done.text, 17f, INK, bold = true))
+            line.addView(text("Dad did this at ${clock(done.completedAt)}" +
+                (if (done.addedBy.isNotEmpty()) ". Added by ${done.addedBy}" else ""), 13f, GO).apply { setPadding(0, dp(4), 0, 0) })
+            doneToday.addView(line, cardGap())
+        }
+
+        later.removeAllViews()
+        if (notNow.isNotEmpty()) {
+            later.addView(heading("Repeating, not showing now"))
+            later.addView(text("These come back on his screen by themselves at the time set.", 14f, SOFT).apply { setPadding(0, 0, 0, dp(10)) })
+            notNow.forEach { item -> later.addView(activeCard(item, -1, notNow), cardGap()) }
+        }
 
         val shown = minOf(active.size, maxOnScreen)
         summary.text = "$shown of $maxOnScreen in use. Order sets size: 1 is large, 2 to 4 medium, 5 to 7 small. " +
@@ -414,7 +455,7 @@ class MainActivity : Activity() {
         val sub = if (big) AMBER_SUB else SOFT
         val box = vertical().apply {
             background = when (style) {
-                "big" -> rounded(AMBER, null, 24)
+                "big" -> rounded(dayColour(), null, 24)
                 "quiet" -> rounded(Color.TRANSPARENT, LINE, 18)
                 else -> rounded(CARD, LINE, 20)
             }
@@ -440,17 +481,34 @@ class MainActivity : Activity() {
         return box
     }
 
+    /** Reminder 1 takes today's colour, as on Dad's phone: Monday blue … Sunday violet. */
+    private fun dayColour(): Int = when (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)) {
+        java.util.Calendar.MONDAY -> 0xFF60A5FA
+        java.util.Calendar.TUESDAY -> 0xFF4ADE80
+        java.util.Calendar.WEDNESDAY -> 0xFFFACC15
+        java.util.Calendar.THURSDAY -> 0xFFF472B6
+        java.util.Calendar.FRIDAY -> 0xFFFB923C
+        java.util.Calendar.SATURDAY -> 0xFFF87171
+        else -> 0xFFA78BFA
+    }.toInt()
+
     private fun sizeName(index: Int) = when (index) { 0 -> "large"; in 1..3 -> "medium"; else -> "small" }
 
+    /** [index] -1: a repeating reminder that is not on his screen right now. */
     private fun activeCard(item: Item, index: Int, active: List<Item>): View {
-        val onScreenNow = index < maxOnScreen
-        val label = if (onScreenNow) "${index + 1} · ${sizeName(index)}" else "Waiting"
+        val onScreenNow = index in 0 until maxOnScreen
+        val label = when {
+            index < 0 -> "Not showing now"
+            onScreenNow -> "${index + 1} · ${sizeName(index)}"
+            else -> "Waiting"
+        }
         val style = when {
             !onScreenNow -> "quiet"
             index == 0 -> "big"
             else -> "normal"
         }
-        val meta = "Added" + (if (item.addedBy.isNotEmpty()) " by ${item.addedBy}" else "") +
+        val meta = (if (item.repeat.isNotEmpty()) repeatStatus(item) + "\n" else "") +
+            "Added" + (if (item.addedBy.isNotEmpty()) " by ${item.addedBy}" else "") +
             (if (item.createdAt.isNotEmpty()) " on ${whenText(item.createdAt)}" else "")
         return card(item, label, style, meta) { actions(item, index, active) }
     }
@@ -462,9 +520,7 @@ class MainActivity : Activity() {
         return card(item, if (item.status == "done") "Done" else "Taken off", "quiet", meta) {
             AlertDialog.Builder(this)
                 .setTitle(item.text)
-                .setItems(arrayOf("Put back on the list")) { _, _ ->
-                    act("Back on the list, at the end.") { it.change(item.id, JSONObject().put("status", "active")) }
-                }
+                .setItems(arrayOf("Put back on the list")) { _, _ -> putBack(item) }
                 .setNegativeButton("Close", null)
                 .show()
         }
@@ -473,9 +529,16 @@ class MainActivity : Activity() {
     private fun actions(item: Item, index: Int, active: List<Item>) {
         val choices = mutableListOf<Pair<String, () -> Unit>>()
         if (index > 0) choices.add("Move up" to { swap(item, active[index - 1]) })
-        if (index < active.size - 1) choices.add("Move down" to { swap(item, active[index + 1]) })
+        if (index >= 0 && index < active.size - 1) choices.add("Move down" to { swap(item, active[index + 1]) })
         if (index > 0) choices.add("Move to the top (large)" to { toTop(item, active) })
         choices.add("Edit the words" to { edit(item) })
+        choices.add((if (item.repeat.isEmpty()) "Make it repeat" else "Change the repeat") to {
+            chooseRepeat(item.repeat) { rule ->
+                act(if (rule.isEmpty()) "It no longer repeats." else "Repeat saved.") {
+                    it.change(item.id, JSONObject().put("repeat", rule))
+                }
+            }
+        })
         choices.add((if (item.image.isEmpty()) "Add a photo" else "Change the photo") to {
             photoFor = item; pickPhoto(PICK_PHOTO_FOR)
         })
@@ -494,6 +557,119 @@ class MainActivity : Activity() {
             .setItems(choices.map { it.first }.toTypedArray()) { _, which -> choices[which].second() }
             .setNegativeButton("Close", null)
             .show()
+    }
+
+    // ---------- Repeating reminders ----------
+
+    private val dayKeys = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+    private val dayNames = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+    /** "daily 08:00" -> "Every day from 08:00", "mon,thu" -> "Mondays and Thursdays". */
+    private fun repeatText(rule: String): String {
+        val parts = rule.trim().split(Regex("\\s+"))
+        if (rule.isBlank()) return "Doesn't repeat"
+        val days = if (parts[0] == "daily") "Every day" else {
+            val names = parts[0].split(",").mapNotNull { k -> dayKeys.indexOf(k).takeIf { it >= 0 }?.let { dayNames[it] + "s" } }
+            if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + " and " + names.last()
+        }
+        return days + (if (parts.size > 1) " from ${parts[1]}" else "")
+    }
+
+    /** The rule and whether Dad has done it: "Every day from 08:00 · Done today at 08:14". */
+    private fun repeatStatus(item: Item): String {
+        val state = when {
+            item.completedAt.isNotEmpty() && localDay(item.completedAt) == today -> "Done today at ${clock(item.completedAt)}"
+            item.due -> "Not done yet"
+            else -> "Back " + dueText(item.nextDue)
+        }
+        return "Repeats: ${repeatText(item.repeat)} · $state"
+    }
+
+    /** "2030-08-15 15:00" -> "today at 15:00", "tomorrow", "Thursday at 15:00". */
+    private fun dueText(local: String): String = try {
+        val (day, time) = local.split(" ")
+        val date = java.time.LocalDate.parse(day)
+        val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(today), date)
+        val name = when (days) {
+            0L -> "today"
+            1L -> "tomorrow"
+            else -> date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)
+        }
+        name + if (time != "00:00") " at $time" else ""
+    } catch (e: Exception) {
+        "later"
+    }
+
+    private fun localDay(iso: String): String = try {
+        Instant.parse(iso).atZone(ZoneId.systemDefault()).toLocalDate().toString()
+    } catch (e: Exception) {
+        ""
+    }
+
+    private fun clock(iso: String): String = try {
+        Instant.parse(iso).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm", Locale.UK))
+    } catch (e: Exception) {
+        ""
+    }
+
+    /** Doesn't repeat / every day / certain days, then an optional time to show it from. */
+    private fun chooseRepeat(current: String, onChosen: (String) -> Unit) {
+        val options = arrayOf("Doesn't repeat", "Every day", "Certain days…")
+        AlertDialog.Builder(this)
+            .setTitle("Repeat")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> onChosen("")
+                    1 -> chooseTime("daily", current, onChosen)
+                    2 -> {
+                        val picked = BooleanArray(7) { i -> current.split(" ")[0].split(",").contains(dayKeys[i]) }
+                        AlertDialog.Builder(this)
+                            .setTitle("Which days?")
+                            .setMultiChoiceItems(dayNames.toTypedArray(), picked) { _, i, on -> picked[i] = on }
+                            .setPositiveButton("Next") { _, _ ->
+                                val days = dayKeys.filterIndexed { i, _ -> picked[i] }
+                                if (days.isEmpty()) say("Tick at least one day.", true)
+                                else chooseTime(if (days.size == 7) "daily" else days.joinToString(","), current, onChosen)
+                            }
+                            .setNegativeButton("Cancel", null)
+                            .show()
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun chooseTime(days: String, current: String, onChosen: (String) -> Unit) {
+        AlertDialog.Builder(this)
+            .setTitle("Show it from a set time?")
+            .setMessage("For example, tablets from 08:00. With any time, it shows from the start of the day.")
+            .setPositiveButton("Choose a time") { _, _ ->
+                val old = current.split(" ").getOrNull(1)?.split(":")
+                android.app.TimePickerDialog(this, { _, hour, minute ->
+                    onChosen(String.format(Locale.UK, "%s %02d:%02d", days, hour, minute))
+                }, old?.getOrNull(0)?.toIntOrNull() ?: 8, old?.getOrNull(1)?.toIntOrNull() ?: 0, true).show()
+            }
+            .setNegativeButton("Any time") { _, _ -> onChosen(days) }
+            .show()
+    }
+
+    /**
+     * A ticked-off time round of a repeating reminder is logged as its own row. Putting that back undoes the tick
+     * (the repeating one shows again, in its place) instead of making a second copy.
+     */
+    private fun putBack(item: Item) {
+        val repeating = items.firstOrNull {
+            it.status == "active" && it.repeat.isNotEmpty() && it.text == item.text && it.completedAt == item.completedAt
+        }
+        act("Back on the list.") { api ->
+            if (repeating == null) {
+                api.change(item.id, JSONObject().put("status", "active"))
+            } else {
+                api.change(repeating.id, JSONObject().put("status", "active").put("position", repeating.position))
+                api.change(item.id, JSONObject().put("status", "removed"))
+            }
+        }
     }
 
     private fun swap(a: Item, b: Item) = act("Moved.") { api ->

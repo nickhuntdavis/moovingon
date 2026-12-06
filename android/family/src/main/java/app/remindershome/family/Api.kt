@@ -18,7 +18,16 @@ data class Item(
     val addedBy: String,
     val createdAt: String,
     val completedAt: String,
+    /** "daily", "daily 08:00", "mon,thu 15:00", or "" when it does not repeat. */
+    val repeat: String = "",
+    /** Whether it is on Dad's screen now (repeating ones only when they have come round and are not done). */
+    val due: Boolean = true,
+    /** For a repeating one that is not showing: when it comes back, as "YYYY-MM-DD HH:MM" UK time. */
+    val nextDue: String = "",
 )
+
+/** The whole list, how many fit on Dad's screen, and today's date in the UK ("YYYY-MM-DD"). */
+data class Listing(val items: List<Item>, val maxOnScreen: Int, val today: String)
 
 /** Where the family page lives, who is using this phone, and the family password. Kept on this phone only. */
 class Settings(context: Context) {
@@ -90,7 +99,7 @@ class Api(private val site: String, private val password: String) {
     }
 
     /** Every reminder, in order, and how many fit on Dad's screen. */
-    fun list(): Pair<List<Item>, Int> {
+    fun list(): Listing {
         val json = call("GET", "/reminders")
         val array: JSONArray = json.optJSONArray("reminders") ?: JSONArray()
         val items = (0 until array.length()).map {
@@ -99,14 +108,15 @@ class Api(private val site: String, private val password: String) {
                 o.getInt("id"), o.optString("text"), o.optString("detail"), o.optString("image"),
                 o.optString("status", "active"), o.optDouble("position", 0.0), o.optString("addedBy"),
                 o.optString("createdAt"), o.optString("completedAt"),
+                o.optString("repeat"), o.optBoolean("due", true), o.optString("nextDue"),
             )
         }
-        return items to json.optInt("maxOnScreen", 7)
+        return Listing(items, json.optInt("maxOnScreen", 7), json.optString("today"))
     }
 
-    fun add(text: String, detail: String, image: String, addedBy: String) {
+    fun add(text: String, detail: String, image: String, addedBy: String, repeat: String = "") {
         call("POST", "/reminders", JSONObject().put("text", text).put("detail", detail)
-            .put("image", image).put("addedBy", addedBy))
+            .put("image", image).put("addedBy", addedBy).put("repeat", repeat))
     }
 
     fun change(id: Int, fields: JSONObject) {

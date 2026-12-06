@@ -20,8 +20,14 @@ on purpose. Do not restore it.
 
 Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `Image` (a photo's web address), `Prominence`
 (`big` / `normal` / `quiet`, no longer used: order now sets size), `Position`, `Status` (`active` / `done` / `removed`), `Added by`,
-`Created at`, `Completed at`. Baserow's CSV import may guess other types (it made `Completed at` a date
+`Created at`, `Completed at`, `Repeat` (`daily`, `daily 08:00`, `mon,thu 15:00`, or empty). Baserow's CSV import may guess other types (it made `Completed at` a date
 column), so the API clears a value with `null`, never `''`.
+
+Repeating reminders: a row with `Repeat` stays `active` for good. It reaches the phone only when its latest
+occurrence (UK time, `TIME_ZONE`, default Europe/London) has come round, not before the day it was created,
+and it has not been done since. Dad finishing one sets its `Completed at` and adds a separate `done` row
+(the history). The family page and app show "Done today" (what Dad finished today, with the time) and
+"Repeating, not showing now". "Put back" on a repeat's done row undoes that tick. Rows are read in pages of 200.
 
 ## How the pieces talk
 
@@ -32,10 +38,18 @@ column), so the API clears a value with `null`, never `''`.
 - Photos: the family page shrinks them to 1600 px JPEG, the API stores them with Baserow's file upload and saves
   the returned address in `Image`. Anyone with that (unguessable) address can view the photo.
 - `netlify.toml` redirects `/api/*` to the function. The Baserow token only exists on the server.
-- Netlify env vars: `BASEROW_TOKEN`, `BASEROW_TABLE_ID`, `FAMILY_PASSWORD`, `DEVICE_KEY`, optional `BASEROW_URL`.
+- Netlify env vars: `BASEROW_TOKEN`, `BASEROW_TABLE_ID`, `FAMILY_PASSWORD`, `DEVICE_KEY`, optional `BASEROW_URL`, `TIME_ZONE`, and
+  `FAMILY_PHONES` (`Name=+country number, Name=...`: WhatsApp numbers matched to `Added by`). Never put real
+  numbers in the repo: it is public. The phone gets `phone` (digits) with each reminder and shows "Message Nick on
+  WhatsApp" in the panel, which opens a chat with "About my reminder: ..." typed in. No number, or added by Dad: no button.
 
 ## Behaviour that must not regress
 
+- New on screen: a reminder that was not on Dad's screen last time he looked (`Store.seenIds`) rises in, gets a
+  sweep of light and a pulsing ring; reminder 1 gets a bigger, longer show with a heartbeat. It runs when the
+  window gets focus (after unlock), never for his own reminders, and not the first time a list is shown.
+- Finishing one shows the "Well done!" celebration (`Celebration` in `Effects.kt`): gold sunburst and two
+  bursts of gold stars from the tick, about 3.5 seconds, then the panel closes by itself.
 - Marking done is never a single tap. It needs a confirmation step plus a 3-second press and hold. Letting go cancels.
 - Only the first 7 active reminders (by `Position`) reach the phone (`MAX_ON_SCREEN` in `api.js` and `Data.kt`). The rest wait in a queue.
 - Order sets size on the phone: reminder 1 is large (amber), 2 to 4 medium, 5 to 7 small.
@@ -81,7 +95,7 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
 
 - The design is agreed on a Claude design canvas ("Reminders Home launcher") and copied into `android/`
   by hand. Change the canvas first, then the code, so the two stay in step.
-- Current design: dark (graphite `#0D0E11`, amber `#F6C445` for "big" reminders, green `#34D399` for done),
+- Current design: dark (graphite `#0D0E11`, reminder 1 in the colour of the day (`dayColour`), amber `#F6C445` for buttons, green `#34D399` for done),
   large clock, reminder cards with no button (tap opens a bottom sheet with the full detail, who added it
   and when, "Not yet, keep it" and the hold-to-confirm control), and a dock of two rows of 5: up to 9 favourite
   apps plus Dad's "Add" button (a dashed amber "+"), always the first place of the second row once reminders are

@@ -14,7 +14,7 @@ A home screen for Dad's Android phone that shows up to 7 reminders set by the fa
 ### 1. Baserow table (5 minutes)
 
 1. In Baserow, create a table with **Import a CSV file** and choose `baserow-import.csv` from this repo (it includes the `Image` column). Tick "First row is header".
-2. Baserow guesses column types on import and gets some wrong (date, single select, file). Change every column to **Single line text** (column arrow, Edit field). Otherwise adding reminders or photos fails with a 400 error.
+2. Baserow guesses column types on import and gets some wrong (date, single select, file). Change every column to **Single line text** (column arrow, Edit field). Otherwise adding reminders or photos fails with a 400 error. For repeating reminders, also add a column called **Repeat** (Single line text).
 3. Note the table id (the number after `/table/` in the address bar).
 4. Create a database token (profile, then "Database tokens") with create, read and update rights on that table.
 
@@ -30,6 +30,8 @@ A home screen for Dad's Android phone that shows up to 7 reminders set by the fa
 | `FAMILY_PASSWORD` | a password to share with the family |
 | `DEVICE_KEY` | a different long password, typed once into Dad's phone |
 | `BASEROW_URL` | only if Baserow is self-hosted |
+| `FAMILY_PHONES` | optional: WhatsApp numbers so Dad can message whoever added a reminder, as `Name=+44 7700 900000, Name=...` (names as typed in "Your name") |
+| `TIME_ZONE` | optional: for repeating reminders, default `Europe/London` |
 
 3. Deploy, open the site, sign in with the family password and add a reminder.
 

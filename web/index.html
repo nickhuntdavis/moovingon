@@ -51,6 +51,18 @@
   .preview button { position:absolute; right:8px; top:8px; }
   .pick { display:inline-block; border:1px dashed #b6bec8; border-radius:10px; padding:10px 14px; background:#fff; cursor:pointer; margin-bottom:12px; }
   .pick input { display:none; }
+  .repeat { margin-bottom:12px; }
+  .repeat select { width:100%; margin-bottom:8px; }
+  .days { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  .days label { margin:0; font-weight:500; border:1px solid var(--line); border-radius:10px; padding:6px 10px; background:#fff; cursor:pointer; }
+  .days label:has(input:checked) { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); font-weight:700; }
+  .days input { position:absolute; opacity:0; }
+  .time { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--soft); }
+  .time input { border:1px solid var(--line); border-radius:10px; padding:8px; background:#fff; }
+  .repeats { margin-top:6px; font-size:14px; font-weight:600; }
+  .repeats .ok { color:var(--go); }
+  .repeats .wait { color:var(--soft); font-weight:500; }
+  .done-today { border-left:4px solid var(--go); }
 </style>
 </head>
 <body>
@@ -76,6 +88,11 @@
       <button id="refresh" type="button">Refresh</button>
     </div>
 
+    <div id="doneTodayWrap">
+      <h2>Done today</h2>
+      <div id="doneToday"></div>
+    </div>
+
     <h2>Add a reminder</h2>
     <form id="addForm" class="card">
       <label for="newText">What should he see?</label>
@@ -85,6 +102,8 @@
       <label>Photo (optional: shown on his home screen when it is reminder 1, and always when he opens it)</label>
       <div class="preview" id="newPreview"><img id="newPreviewImg" alt=""><button type="button" id="newPhotoRemove">Remove</button></div>
       <label class="pick" id="newPick"><input type="file" id="newPhoto" accept="image/*">Choose a photo</label>
+      <label>Repeat</label>
+      <div id="newRepeat"></div>
       <button class="primary" type="submit">Add to his screen</button>
     </form>
 
@@ -97,6 +116,12 @@
       <div id="waiting"></div>
     </div>
 
+    <div id="laterWrap" class="hidden">
+      <h2>Repeating, not showing now</h2>
+      <p class="note">These come back on his screen by themselves at the time set.</p>
+      <div id="later"></div>
+    </div>
+
     <h2>History</h2>
     <div id="history"></div>
   </section>
@@ -107,7 +132,8 @@
 const $ = (id) => document.getElementById(id);
 let state = { reminders: [], maxOnScreen: 7 };
 let busy = false;
-let newPhoto = null; // { data, type, preview } waiting to be added with a new reminder
+let newPhoto = null;
+let newRepeat; // the add form's repeat editor, set up once the page has loaded // { data, type, preview } waiting to be added with a new reminder
 
 // Shrinks a photo on this device before sending it, so it uploads quickly and fits the phone screen.
 function shrinkPhoto(file) {
@@ -200,6 +226,94 @@ async function act(fn, done) {
   finally { busy = false; }
 }
 
+// ---- Repeating reminders ----
+// Stored as "daily", "daily 08:00" or "mon,thu 15:00". Empty means it does not repeat.
+const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const DAY_NAMES = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+
+function parseRepeat(text) {
+  const [days, time] = String(text || '').trim().split(/\s+/);
+  if (!days) return null;
+  return { days: days === 'daily' ? DAY_KEYS.slice() : days.split(','), time: time || '' };
+}
+
+function repeatText(text) {
+  const rule = parseRepeat(text);
+  if (!rule) return '';
+  const names = rule.days.map((d) => DAY_NAMES[d] + 's');
+  const days = rule.days.length === 7 ? 'Every day'
+    : names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  return 'Repeats: ' + days + (rule.time ? ' from ' + rule.time : '');
+}
+
+// '2030-08-15 15:00' -> 'today at 15:00', 'tomorrow', 'Thursday at 15:00'.
+function dueText(local) {
+  if (!local) return '';
+  const [day, time] = local.split(' ');
+  const today = new Date(state.today + 'T12:00:00');
+  const target = new Date(day + 'T12:00:00');
+  const diff = Math.round((target - today) / 86400000);
+  const name = diff === 0 ? 'today' : diff === 1 ? 'tomorrow'
+    : target.toLocaleDateString('en-GB', { weekday: 'long' });
+  return name + (time && time !== '00:00' ? ' at ' + time : '');
+}
+
+function localDay(iso) {
+  const d = new Date(iso);
+  return isNaN(d) ? '' : d.toLocaleDateString('en-CA');
+}
+
+function clock(iso) {
+  return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
+// A small editor: does not repeat / every day / certain days, and an optional time to show it from.
+function repeatEditor(initial) {
+  const rule = parseRepeat(initial);
+  const kind = el('select', {},
+    el('option', { value: '' }, "Doesn't repeat"),
+    el('option', { value: 'daily' }, 'Every day'),
+    el('option', { value: 'days' }, 'Certain days'));
+  kind.value = !rule ? '' : rule.days.length === 7 ? 'daily' : 'days';
+  const boxes = DAY_KEYS.map((d) => el('label', {},
+    el('input', { type: 'checkbox', value: d, checked: !!rule && rule.days.length < 7 && rule.days.includes(d) }),
+    DAY_NAMES[d].slice(0, 3)));
+  const days = el('div', { class: 'days' }, ...boxes);
+  const time = el('input', { type: 'time', value: rule ? rule.time : '' });
+  const timeRow = el('label', { class: 'time' }, 'Show from (optional)', time);
+  const sync = () => {
+    days.style.display = kind.value === 'days' ? '' : 'none';
+    timeRow.style.display = kind.value ? '' : 'none';
+  };
+  kind.addEventListener('change', sync);
+  sync();
+  return {
+    node: el('div', { class: 'repeat' }, kind, days, timeRow),
+    value() {
+      if (!kind.value) return '';
+      let d = 'daily';
+      if (kind.value === 'days') {
+        const picked = boxes.map((b) => b.firstChild).filter((c) => c.checked).map((c) => c.value);
+        if (!picked.length) throw new Error('Tick at least one day');
+        d = picked.join(',');
+      }
+      return time.value ? d + ' ' + time.value : d;
+    },
+    reset() { kind.value = ''; boxes.forEach((b) => { b.firstChild.checked = false; }); time.value = ''; sync(); },
+  };
+}
+
+// The line under a repeating reminder: its rule and whether Dad has done it.
+function repeatStatus(r) {
+  if (!r.repeat) return null;
+  const doneToday = r.completedAt && localDay(r.completedAt) === state.today;
+  const status = doneToday
+    ? el('span', { class: 'ok' }, ' · Done today at ' + clock(r.completedAt))
+    : r.due ? el('span', { class: 'wait' }, ' · Not done yet')
+    : el('span', { class: 'wait' }, ' · Back ' + dueText(r.nextDue));
+  return el('div', { class: 'repeats' }, repeatText(r.repeat), status);
+}
+
 function activeCard(r, index, active) {
   const onScreen = index < state.maxOnScreen;
   // Order sets size on his phone: 1 large, 2 to 4 medium, 5 to 7 small.
@@ -211,15 +325,24 @@ function activeCard(r, index, active) {
     await api('PATCH', '/reminders/' + other.id, { position: r.position });
   }, 'Moved');
 
-  return el('div', { class: 'card ' + (onScreen ? size : 'waiting') },
-    el('div', { class: 'slot' }, onScreen ? (index + 1) + ' · ' + sizeName : 'Waiting'),
+  const later = !r.due;
+  const editor = repeatEditor(r.repeat);
+  const editBox = el('div', { class: 'hidden' }, editor.node,
+    el('button', { type: 'button', onclick: () => act(() =>
+      api('PATCH', '/reminders/' + r.id, { repeat: editor.value() }), 'Repeat saved') }, 'Save repeat'));
+
+  return el('div', { class: 'card ' + (later ? 'waiting' : onScreen ? size : 'waiting') },
+    el('div', { class: 'slot' }, later ? 'Not showing now' : onScreen ? (index + 1) + ' · ' + sizeName : 'Waiting'),
     r.image ? el('img', { class: 'photo', src: r.image, alt: '' }) : null,
     el('div', { class: 'text' }, r.text),
     r.detail ? el('div', { class: 'detail' }, r.detail) : null,
+    repeatStatus(r),
     el('div', { class: 'meta' }, 'Added' + (r.addedBy ? ' by ' + r.addedBy : '') + (r.createdAt ? ' on ' + when(r.createdAt) : '')),
+    editBox,
     el('div', { class: 'row' },
-      el('button', { type: 'button', disabled: index === 0, onclick: () => swap(active[index - 1]) }, 'Up'),
-      el('button', { type: 'button', disabled: index === active.length - 1, onclick: () => swap(active[index + 1]) }, 'Down'),
+      later ? null : el('button', { type: 'button', disabled: index === 0, onclick: () => swap(active[index - 1]) }, 'Up'),
+      later ? null : el('button', { type: 'button', disabled: index === active.length - 1, onclick: () => swap(active[index + 1]) }, 'Down'),
+      el('button', { type: 'button', onclick: () => editBox.classList.toggle('hidden') }, 'Repeat'),
       el('button', { type: 'button', onclick: () => {
         const text = prompt('Reminder text', r.text);
         if (text === null) return;
@@ -255,13 +378,35 @@ function historyCard(r) {
     r.detail ? el('div', { class: 'detail' }, r.detail) : null,
     el('div', { class: 'meta' }, label + (r.completedAt ? ' on ' + when(r.completedAt) : '') + (r.addedBy ? '. Added by ' + r.addedBy : '')),
     el('div', { class: 'row' },
-      el('button', { type: 'button', onclick: () => act(() => api('PATCH', '/reminders/' + r.id, { status: 'active' }), 'Back on the list') }, 'Put back'),
+      el('button', { type: 'button', onclick: () => act(() => putBack(r), 'Back on the list') }, 'Put back'),
     ),
   );
 }
 
+// A ticked-off time round of a repeating reminder is logged as its own row. Putting that back undoes the tick
+// (the repeating reminder shows again, in its place) instead of making a second copy.
+async function putBack(r) {
+  const repeating = state.reminders.find((x) => x.status === 'active' && x.repeat && x.text === r.text &&
+    x.completedAt === r.completedAt);
+  if (!repeating) return api('PATCH', '/reminders/' + r.id, { status: 'active' });
+  await api('PATCH', '/reminders/' + repeating.id, { status: 'active', position: repeating.position });
+  await api('PATCH', '/reminders/' + r.id, { status: 'removed' });
+}
+
 function render() {
-  const active = state.reminders.filter((r) => r.status === 'active');
+  // On his screen: active and due now (repeating ones only when they have come round and are not done).
+  const active = state.reminders.filter((r) => r.status === 'active' && r.due !== false);
+  const later = state.reminders.filter((r) => r.status === 'active' && r.due === false);
+  const doneToday = state.reminders
+    .filter((r) => r.status === 'done' && r.completedAt && localDay(r.completedAt) === state.today)
+    .sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+  $('doneToday').replaceChildren(...(doneToday.length
+    ? doneToday.map((r) => el('div', { class: 'card done-today' },
+        el('div', { class: 'text' }, r.text),
+        el('div', { class: 'meta' }, 'Dad did this at ' + clock(r.completedAt) + (r.addedBy ? '. Added by ' + r.addedBy : ''))))
+    : [el('div', { class: 'empty' }, 'Nothing ticked off yet today.')]));
+  $('laterWrap').classList.toggle('hidden', later.length === 0);
+  $('later').replaceChildren(...later.map((r) => activeCard(r, 0, later)));
   const past = state.reminders
     .filter((r) => r.status !== 'active')
     .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
@@ -289,6 +434,9 @@ async function load() {
   render();
 }
 
+newRepeat = repeatEditor('');
+$('newRepeat').replaceWith(newRepeat.node);
+
 $('loginForm').addEventListener('submit', (e) => {
   e.preventDefault();
   localStorage.setItem('who', $('who').value.trim());
@@ -308,8 +456,10 @@ $('addForm').addEventListener('submit', (e) => {
       text: $('newText').value,
       detail: $('newDetail').value,
       image,
+      repeat: newRepeat.value(),
       addedBy: localStorage.getItem('who') || '',
     });
+    newRepeat.reset();
     $('newText').value = '';
     $('newDetail').value = '';
     clearNewPhoto();

@@ -6,10 +6,12 @@ import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -21,6 +23,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
@@ -50,7 +54,8 @@ private const val QUIET = 0xFFA9AFBA.toInt()
 private const val CHEVRON = 0xFF5B616D.toInt()
 private const val AMBER = 0xFFF6C445.toInt()
 private const val AMBER_INK = 0xFF1A1405.toInt()
-private const val AMBER_SUB = 0xFF4A3B08.toInt()
+private const val AMBER_SUB = 0xB30D0E11.toInt()  // card subtitle on reminder 1, over the day colour
+private const val WHATSAPP = 0xFF25D366.toInt()
 private const val GREEN = 0xFF34D399.toInt()
 
 private const val REFRESH_MILLIS = 60_000L
@@ -72,6 +77,9 @@ class MainActivity : Activity() {
     private val background = Executors.newSingleThreadExecutor()
     private var sheet: Dialog? = null
     private var shownSignature = ""
+    private var resumed = false
+    /** The cards on screen now, by reminder id, so new ones can be shown off. */
+    private val cardViews = HashMap<Int, View>()
     private var lastError: String? = null
 
     private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -232,6 +240,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         // Works as a plain launcher until the family connects it: no setup screen in the way.
         buildDock()
         render(force = true)
@@ -239,7 +248,14 @@ class MainActivity : Activity() {
         handler.post(tick)
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Focus comes back once the lock screen has gone, so this is when he actually sees the screen.
+        if (hasFocus) handler.postDelayed({ showOffNew() }, 250)
+    }
+
     override fun onPause() {
+        resumed = false
         handler.removeCallbacks(tick)
         super.onPause()
     }
@@ -474,12 +490,14 @@ class MainActivity : Activity() {
 
     private fun render(force: Boolean = false) {
         val reminders = store.visible()
-        val signature = reminders.joinToString("|") {
+        val signature0 = reminders.joinToString("|") {
             "${it.id}:${it.text}:${it.detail}:${it.prominence}:${it.addedBy}:${it.createdAt}:${it.image}"
         }
+        val signature = signature0 + "|" + today()
         if (force || signature != shownSignature) {
             shownSignature = signature
             list.removeAllViews()
+            cardViews.clear()
             if (reminders.isEmpty()) {
                 list.addView(TextView(this).apply {
                     text = "Nothing to remember right now."
@@ -503,10 +521,83 @@ class MainActivity : Activity() {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 )
                 params.bottomMargin = dp(8)
-                list.addView(buildCard(reminder, sizeFor(index)), params)
+                val card = buildCard(reminder, sizeFor(index))
+                cardViews[reminder.id] = card
+                list.addView(card, params)
             }
         }
         updateStatus()
+        showOffNew()
+    }
+
+    private fun today() = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
+
+    /**
+     * Reminders that were not on his screen last time he looked arrive with a show: they rise into place, a
+     * band of light sweeps across them and a ring pulses round them. Reminder 1 gets a bigger, longer one.
+     * Only runs while he can actually see the screen; his own reminders are not news to him.
+     */
+    private fun showOffNew() {
+        if (!resumed || !hasWindowFocus() || sheet?.isShowing == true) return
+        if (!store.isConfigured || store.lastSync == 0L) return
+        val shown = store.visible().filter { it.id > 0 && it.id in cardViews }
+        val seen = store.seenIds
+        store.seenIds = shown.map { it.id }.toSet()
+        if (seen == null) return
+        var delay = 150L
+        shown.forEachIndexed { index, reminder ->
+            if (reminder.id in seen || reminder.addedBy.equals("Dad", ignoreCase = true)) return@forEachIndexed
+            val card = cardViews[reminder.id] ?: return@forEachIndexed
+            animateNew(card, index == 0, delay)
+            delay += 220L
+        }
+    }
+
+    private fun animateNew(card: View, first: Boolean, delay: Long) {
+        val radius = dpf(if (first) 24f else 20f)
+        val shine = Shine(radius, if (first) TEXT else dayColour(today()), dpf(if (first) 4f else 3f))
+        card.foreground = shine
+        card.alpha = 0f
+        card.translationY = dpf(if (first) 60f else 30f)
+        card.scaleX = if (first) 0.85f else 0.95f
+        card.scaleY = card.scaleX
+        card.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
+            .setStartDelay(delay).setDuration(if (first) 650L else 450L)
+            .setInterpolator(OvershootInterpolator(if (first) 2.2f else 1.4f)).start()
+
+        // Light sweeps across (twice for reminder 1), then the ring pulses.
+        val sweeps = if (first) 2 else 1
+        ValueAnimator.ofFloat(0f, sweeps.toFloat()).apply {
+            startDelay = delay + 350L
+            duration = 750L * sweeps
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { shine.progress = (it.animatedValue as Float) % 1f }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) { shine.progress = -1f }
+            })
+            start()
+        }
+        val pulses = if (first) 4 else 2
+        ValueAnimator.ofFloat(0f, pulses.toFloat()).apply {
+            startDelay = delay + 350L
+            duration = 900L * pulses
+            addUpdateListener {
+                val v = it.animatedValue as Float
+                shine.glow = Math.sin(Math.PI * (v % 1f)).toFloat()
+                if (first) {
+                    // A gentle heartbeat on the big card.
+                    val beat = 1f + 0.03f * shine.glow
+                    card.scaleX = beat; card.scaleY = beat
+                }
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    card.foreground = null
+                    card.scaleX = 1f; card.scaleY = 1f
+                }
+            })
+            start()
+        }
     }
 
     /** The first line of the detail, shown under the title on the card. */
@@ -542,7 +633,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             isClickable = true
             setOnClickListener { openReminder(reminder) }
-            background = if (big) rounded(AMBER, null, 24f) else rounded(SURFACE, LINE, 20f)
+            background = if (big) rounded(dayColour(today()), null, 24f) else rounded(SURFACE, LINE, 20f)
             setPadding(dp(10), dp(10), dp(10), 0)
         }
         column.addView(photoView(reminder.image, if (big) 18f else 14f),
@@ -567,7 +658,8 @@ class MainActivity : Activity() {
             setOnClickListener { openReminder(reminder) }
             when {
                 big -> {
-                    background = rounded(AMBER, null, 24f)
+                    // Reminder 1 wears the colour of the day.
+                    background = rounded(dayColour(today()), null, 24f)
                     setPadding(dp(20), dp(20), dp(16), dp(20))
                 }
                 quiet -> {
@@ -698,6 +790,13 @@ class MainActivity : Activity() {
                 setPadding(0, dp(10), 0, 0)
             })
         }
+        if (reminder.phone.isNotBlank() && !reminder.addedBy.equals("Dad", ignoreCase = true)) {
+            val whatsappParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            whatsappParams.topMargin = dp(16)
+            words.addView(whatsappButton(reminder), whatsappParams)
+        }
         val share = if (reminder.image.isNotBlank()) 0.6f else 0.42f
         val maxWordsHeight = (resources.displayMetrics.heightPixels * share).toInt()
         val wordsScroll = object : ScrollView(this) {
@@ -767,34 +866,107 @@ class MainActivity : Activity() {
         showAsSheet(dialog, panel)
     }
 
+    /** "Message Nick on WhatsApp": opens a chat with whoever added it, with the reminder already typed in. */
+    private fun whatsappButton(reminder: Reminder): View {
+        val who = reminder.addedBy.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(WHATSAPP, null, 26f)
+            setPadding(dp(14), 0, dp(20), 0)
+            minimumHeight = dp(52)
+            isClickable = true
+            setOnClickListener { openWhatsApp(reminder) }
+        }
+        row.addView(ImageView(this).apply { setImageResource(R.drawable.ic_whatsapp) },
+            LinearLayout.LayoutParams(dp(28), dp(28)))
+        row.addView(TextView(this).apply {
+            text = if (who.isEmpty()) "Message on WhatsApp" else "Message $who on WhatsApp"
+            textSize = 16f
+            typeface = medium
+            setTextColor(Color.WHITE)
+            setPadding(dp(10), 0, 0, 0)
+        })
+        return row
+    }
+
+    private fun openWhatsApp(reminder: Reminder) {
+        val message = "About my reminder: ${reminder.text}\n"
+        val link = Uri.parse("https://wa.me/${reminder.phone}?text=" + Uri.encode(message))
+        val intent = Intent(Intent.ACTION_VIEW, link)
+        try {
+            startActivity(Intent(intent).setPackage("com.whatsapp"))
+        } catch (e: ActivityNotFoundException) {
+            try {
+                startActivity(intent)
+            } catch (e: ActivityNotFoundException) {
+                Toast.makeText(this, "WhatsApp is not on this phone", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    /**
+     * The reward for finishing one: a gold sunburst and two bursts of gold stars fly out of the tick (like a
+     * bowling alley strike), and "Well done!" bounces in. Closes by itself after about 3.5 seconds.
+     */
     private fun showThanks(dialog: Dialog, panel: LinearLayout, reminder: Reminder) {
         panel.removeAllViews()
         panel.gravity = Gravity.CENTER_HORIZONTAL
-        panel.setPadding(dp(24), dp(44), dp(24), dp(52))
+        panel.setPadding(0, 0, 0, 0)
 
+        val stageHeight = dp(400)
+        val tickTop = dp(56)
+        val stage = FrameLayout(this).apply { clipChildren = false }
+        stage.addView(Celebration(this, (tickTop + dp(44)).toFloat() / stageHeight),
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), tickTop, dp(24), dp(40))
+        }
         val tick = FrameLayout(this).apply {
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(GREEN) }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(GREEN)
+                setStroke(dp(4), AMBER)
+            }
         }
         tick.addView(ImageView(this).apply { setImageResource(R.drawable.ic_check) },
-            FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
-        panel.addView(tick, LinearLayout.LayoutParams(dp(72), dp(72)))
+            FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER))
+        column.addView(tick, LinearLayout.LayoutParams(dp(88), dp(88)))
 
-        panel.addView(TextView(this).apply {
-            text = "Done. Thank you."
-            textSize = 26f
-            typeface = medium
+        val cheer = TextView(this).apply {
+            text = "Well done!"
+            textSize = 44f
+            typeface = Typeface.create(medium, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setTextColor(TEXT)
-            setPadding(0, dp(16), 0, 0)
-        })
-        panel.addView(TextView(this).apply {
+            setTextColor(AMBER)
+            setShadowLayer(dpf(14f), 0f, 0f, 0xAAF6C445.toInt())
+            setPadding(0, dp(22), 0, 0)
+        }
+        column.addView(cheer)
+        val what = TextView(this).apply {
             text = reminder.text
-            textSize = 15f
+            textSize = 17f
             gravity = Gravity.CENTER
-            setTextColor(MUTED)
-            setPadding(0, dp(16), 0, 0)
-        })
-        handler.postDelayed({ if (dialog.isShowing && !isFinishing && !isDestroyed) dialog.dismiss() }, 2400)
+            setTextColor(BODY)
+            setPadding(0, dp(14), 0, 0)
+        }
+        column.addView(what)
+        stage.addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        panel.addView(stage, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, stageHeight))
+
+        // The tick pops, then "Well done!" lands with a wobble, then the reminder fades in.
+        tick.scaleX = 0f; tick.scaleY = 0f
+        tick.animate().scaleX(1f).scaleY(1f).setDuration(450).setInterpolator(OvershootInterpolator(3f)).start()
+        cheer.alpha = 0f; cheer.scaleX = 0.2f; cheer.scaleY = 0.2f; cheer.rotation = -12f
+        cheer.animate().alpha(1f).scaleX(1f).scaleY(1f).rotation(0f).setStartDelay(300).setDuration(600)
+            .setInterpolator(OvershootInterpolator(2.5f)).start()
+        what.alpha = 0f
+        what.animate().alpha(1f).setStartDelay(800).setDuration(400).start()
+
+        handler.postDelayed({ if (dialog.isShowing && !isFinishing && !isDestroyed) dialog.dismiss() }, 3600)
     }
 
     // ---------- Sync with the family list ----------
