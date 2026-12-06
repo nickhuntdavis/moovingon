@@ -105,6 +105,8 @@ class MainActivity : Activity() {
             onSwipe = { openDrawer(focusSearch = false) }
             setPadding(dp(20), dp(26), dp(20), dp(14))
             fitsSystemWindows = true
+            // Settings are for the family: a long, deliberate 3-second hold, so Dad does not open them by chance.
+            holdMillis = 3000L
             onLongPress = { x, y -> if (isEmptySpace(x, y)) settingsPanel() }
         }
 
@@ -120,8 +122,9 @@ class MainActivity : Activity() {
         val scrollParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         scrollParams.topMargin = dp(18)
         root.addView(scroll, scrollParams)
-        // Swipe up opens all apps, unless the reminders are scrolled and can still scroll down.
-        root.canSwipe = { sheet?.isShowing != true && !scroll.canScrollVertically(1) }
+        // Swipe up opens all apps from anywhere (the app row and search bar too). On the reminders it only
+        // does so once they cannot scroll down any further.
+        root.canSwipe = { x, y -> sheet?.isShowing != true && (!scroll.contains(x, y) || !scroll.canScrollVertically(1)) }
 
         status = TextView(this).apply {
             textSize = 11f

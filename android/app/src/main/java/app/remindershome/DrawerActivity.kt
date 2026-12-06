@@ -195,9 +195,10 @@ class DrawerActivity : Activity() {
             setOnItemLongClickListener { _, _, position, _ -> appMenu(apps[position]); true }
         }
         // Swipe down closes All apps whenever the visible list is at its top, even mid-search.
-        root.canSwipe = {
+        // Starting above the list (handle, search box, recently used) always closes it.
+        root.canSwipe = { x, y ->
             val list: View = if (results.visibility == View.VISIBLE) results else grid
-            !list.canScrollVertically(-1)
+            !list.contains(x, y) || !list.canScrollVertically(-1)
         }
         results = ListView(this).apply {
             divider = null
@@ -633,20 +634,24 @@ class DrawerActivity : Activity() {
 }
 
 /**
- * A column that reports a vertical swipe (up or down) when [canSwipe] allows it, and a still long press.
+ * A column that reports a vertical swipe (up or down) when [canSwipe] allows it (given where the finger went
+ * down, on screen), and a long, still press ([holdMillis]).
  * It watches touches in dispatchTouchEvent, before any child sees them: a scrolling list inside would
  * otherwise claim the finger after a few pixels and the swipe would never be noticed.
  */
 class SwipeLayout(context: android.content.Context, private val upward: Boolean) : LinearLayout(context) {
     var onSwipe: (() -> Unit)? = null
-    var canSwipe: () -> Boolean = { true }
+    var canSwipe: (Float, Float) -> Boolean = { _, _ -> true }
+    /** How long the finger must stay still for [onLongPress]. */
+    var holdMillis = 700L
     /** Called after a still, long press, with the screen position. */
     var onLongPress: ((Float, Float) -> Unit)? = null
 
     private val density = resources.displayMetrics.density
     private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
-    private val distance = 70 * density      // a slow, deliberate swipe
-    private val flickDistance = 36 * density // or a short, quick flick
+    private val distance = 50 * density      // a slow swipe
+    private val flickDistance = 26 * density // or a short, quick flick
+    private val wobble = 24 * density        // a finger held still for seconds drifts a little
     private var startX = 0f
     private var startY = 0f
     private var startTime = 0L
@@ -663,23 +668,23 @@ class SwipeLayout(context: android.content.Context, private val upward: Boolean)
                 rawX = event.rawX; rawY = event.rawY
                 fired = false
                 // Decided at the start: a list scrolled part-way keeps the gesture for itself.
-                allowed = canSwipe()
-                if (onLongPress != null) postDelayed(longPress, 700)
+                allowed = canSwipe(event.rawX, event.rawY)
+                if (onLongPress != null) postDelayed(longPress, holdMillis)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (fired) return true
                 val dx = event.x - startX
                 val dy = if (upward) startY - event.y else event.y - startY
-                if (Math.abs(dx) > slop || Math.abs(event.y - startY) > slop) removeCallbacks(longPress)
-                if (allowed && dy > distance && dy > Math.abs(dx) * 1.3f) return fire(event)
+                if (Math.abs(dx) > wobble || Math.abs(event.y - startY) > wobble) removeCallbacks(longPress)
+                if (allowed && dy > distance && dy > Math.abs(dx)) return fire(event)
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPress)
                 if (fired) return true
                 val dx = event.x - startX
                 val dy = if (upward) startY - event.y else event.y - startY
-                val quick = event.eventTime - startTime < 300
-                if (allowed && quick && dy > flickDistance && dy > Math.abs(dx) * 1.3f) return fire(event)
+                val quick = event.eventTime - startTime < 350
+                if (allowed && quick && dy > flickDistance && dy > Math.abs(dx)) return fire(event)
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPress)
@@ -699,4 +704,12 @@ class SwipeLayout(context: android.content.Context, private val upward: Boolean)
         onSwipe?.invoke()
         return true
     }
+}
+
+/** Whether the point ([x], [y], on screen) is inside this view. */
+fun View.contains(x: Float, y: Float): Boolean {
+    if (!isShown) return false
+    val at = IntArray(2)
+    getLocationOnScreen(at)
+    return x >= at[0] && x < at[0] + width && y >= at[1] && y < at[1] + height
 }

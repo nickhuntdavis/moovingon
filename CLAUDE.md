@@ -59,7 +59,7 @@ and it has not been done since. Dad finishing one sets its `Completed at` and ad
   the server, so a finished reminder never reappears and a new one never vanishes.
 - The API only completes a reminder whose status is `active`, so a late retry cannot undo a family "Put back".
 - Back does nothing on the home screen. Holding any empty part of the home screen (the date and clock count as
-  empty; reminders, the search bar and the dock do not) opens the Settings panel. There is no hidden clock hold any more.
+  empty; reminders, the search bar and the dock do not) for 3 seconds opens the Settings panel (`holdMillis`). There is no hidden clock hold any more.
 - Home screen order, most important first (Nick's call): the clock (largest text on screen, on the left), then to
   its right "Sunday afternoon" on one line at one size (only the day coloured; part of day is morning, afternoon,
   evening or night) with the date under it, then reminder 1, reminders 2 to 4,
@@ -107,8 +107,9 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
   All apps ("Add to favourites"). The first change turns the default set into a stored list (`Store.dockApps`);
   `NO_FAVOURITES` marks a deliberately empty dock.
 - Swipe up anywhere on the home screen (or tap the search bar) opens All apps (`DrawerActivity`): a 4-column
-  grid with a search box, with a "Recently used" row of 4 above it. Swipe down closes it whenever the visible
-  list is at its top (searching too). Swipes are detected in `SwipeLayout.dispatchTouchEvent`, before child
+  grid with a search box, with a "Recently used" row of 4 above it. Swipe up works from anywhere, the app row and
+  search bar included (on the reminders only once they cannot scroll further). Swipe down closes it whenever the visible
+  list is at its top (searching too), and always when it starts above the list. Swipes are detected in `SwipeLayout.dispatchTouchEvent`, before child
   lists can claim the touch: do not move this back to `onInterceptTouchEvent`, where lists block it.
 - Recently used: the app counts launches from the dock, All apps and search (`Store.recordLaunch`); older
   launches fade (half weight after 3 days). Stored on the phone only. It also orders app search results. Search order is fixed: apps, then a hand-made list
