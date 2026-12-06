@@ -34,8 +34,8 @@ A home screen for Dad's Android phone that shows up to 4 reminders set by the fa
 ### 3. Dad's phone (15 minutes)
 
 1. On the phone, open `https://YOUR-SITE.netlify.app/reminders-home.apk` in Chrome and install it (allow "install unknown apps" for Chrome when asked).
-2. Open **Reminders Home**. Enter the site address and the device key, press **Save and test**, and check it says "Connected".
-3. Press **Choose home app** and pick Reminders Home.
+2. Press Home and pick **Reminders Home** as the home app (Always). It works as a normal home screen straight away.
+3. To connect the reminders: hold the clock for 5 seconds, choose **Connection setup**, enter the site address and the device key, press **Save and test**, and check it says "Connected".
 4. In Settings, Apps, Reminders Home, Battery: choose "Unrestricted".
 
 ## How it behaves

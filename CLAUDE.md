@@ -37,7 +37,8 @@ Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `
   only replaced after every stored completion has reached the server, so a finished reminder never reappears.
 - The API only completes a reminder whose status is `active`, so a late retry cannot undo a family "Put back".
 - Back does nothing on the home screen. The family menu is hidden behind a 5-second hold on the date and clock.
-- The site address and device key are typed into the app on first run. Nothing secret is compiled into the APK.
+- The app works as a plain launcher before it is connected: no setup screen blocks it. The site address and
+  device key are entered later from the family menu (Connection setup). Nothing secret is compiled into the APK.
 
 ## Build and test
 

@@ -129,10 +129,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (!store.isConfigured) {
-            startActivity(Intent(this, SetupActivity::class.java))
-            return
-        }
+        // Works as a plain launcher until the family connects it: no setup screen in the way.
         buildDock()
         render(force = true)
         handler.removeCallbacks(tick)
@@ -235,11 +232,21 @@ class MainActivity : Activity() {
             list.removeAllViews()
             if (reminders.isEmpty()) {
                 list.addView(TextView(this).apply {
-                    text = if (store.isConfigured) "Nothing to remember right now." else "Not set up yet."
+                    text = "Nothing to remember right now."
                     textSize = 17f
                     setTextColor(MUTED)
                     setPadding(dp(4), dp(40), dp(4), 0)
                 })
+                if (!store.isConfigured) {
+                    list.addView(TextView(this).apply {
+                        text = "Reminders are not connected yet. To connect, hold the clock for 5 seconds " +
+                            "and choose Connection setup."
+                        textSize = 13f
+                        setLineSpacing(0f, 1.3f)
+                        setTextColor(CHEVRON)
+                        setPadding(dp(4), dp(10), dp(4), 0)
+                    })
+                }
             }
             for (reminder in reminders) {
                 val params = LinearLayout.LayoutParams(
@@ -545,6 +552,10 @@ class MainActivity : Activity() {
 
     /** A small line, only shown when the list may be out of date. */
     private fun updateStatus() {
+        if (!store.isConfigured) {
+            status.visibility = View.GONE
+            return
+        }
         val last = store.lastSync
         val stale = last == 0L || System.currentTimeMillis() - last > STALE_MILLIS
         if (lastError == null && !stale) {
