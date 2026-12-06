@@ -10,8 +10,9 @@ import java.time.Instant
 /** How many reminders the home screen shows. The API sends the same number. */
 const val MAX_ON_SCREEN = 7
 
-/** The Favourites page holds 6 rows of 4. */
-const val PAGE_SIZE = 24
+/** The Favourites page holds 6 rows of 6. */
+const val PAGE_COLUMNS = 6
+const val PAGE_SIZE = 36
 
 data class Reminder(
     val id: Int,

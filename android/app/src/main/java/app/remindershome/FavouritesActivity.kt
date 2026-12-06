@@ -34,7 +34,7 @@ private const val F_AMBER = 0xFFF6C445.toInt()
 private const val PICK_REQUEST = 21
 
 /**
- * The Favourites page, one swipe left from the home screen: up to 6 rows of 4 apps that Dad chooses
+ * The Favourites page, one swipe left from the home screen: up to 6 rows of 6 apps that Dad chooses
  * himself. "+" picks one from All apps; hold and drag moves one; hold and let go offers to remove it.
  */
 class FavouritesActivity : Activity() {
@@ -84,7 +84,7 @@ class FavouritesActivity : Activity() {
         }
         page.addView(top)
 
-        grid = GridLayout(this).apply { columnCount = 4 }
+        grid = GridLayout(this).apply { columnCount = PAGE_COLUMNS }
         page.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         // Pushes Most used to the bottom of the screen.
         page.addView(View(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -134,7 +134,7 @@ class FavouritesActivity : Activity() {
         buildMostUsed(apps.map { it.key }.toSet())
     }
 
-    /** One row of the 4 apps he uses most and lately, leaving out ones already on this page and hidden ones. */
+    /** One row of the 6 apps he uses most and lately, leaving out ones already on this page and hidden ones. */
     private fun buildMostUsed(onPage: Set<String>) {
         mostUsed.removeAllViews()
         val pm = packageManager
@@ -155,7 +155,7 @@ class FavouritesActivity : Activity() {
                 }
             }
             .distinctBy { it.key.substringBefore('/') }
-            .take(4)
+            .take(PAGE_COLUMNS)
         if (top.isEmpty()) return
         mostUsed.addView(View(this).apply { setBackgroundColor(0xFF262930.toInt()) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
@@ -189,9 +189,9 @@ class FavouritesActivity : Activity() {
                     .show()
                 true
             }
-            row.addView(cell, LinearLayout.LayoutParams(0, dp(96), 1f))
+            row.addView(cell, LinearLayout.LayoutParams(0, dp(78), 1f))
         }
-        repeat(4 - top.size) { row.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f)) }
+        repeat(PAGE_COLUMNS - top.size) { row.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f)) }
         mostUsed.addView(row)
     }
 
@@ -205,11 +205,11 @@ class FavouritesActivity : Activity() {
     }
 
     private fun cellParams(index: Int) = GridLayout.LayoutParams(
-        GridLayout.spec(index / 4), GridLayout.spec(index % 4, 1f)
+        GridLayout.spec(index / PAGE_COLUMNS), GridLayout.spec(index % PAGE_COLUMNS, 1f)
     ).apply {
         width = 0
-        height = dp(96)
-        setMargins(dp(2), 0, dp(2), dp(8))
+        height = dp(78)
+        setMargins(dp(1), 0, dp(1), dp(6))
     }
 
     private fun cell(label: String, icon: View): LinearLayout = LinearLayout(this).apply {
@@ -217,16 +217,16 @@ class FavouritesActivity : Activity() {
         gravity = Gravity.CENTER_HORIZONTAL
         setPadding(0, dp(6), 0, 0)
         isClickable = true
-        addView(icon, LinearLayout.LayoutParams(dp(60), dp(60)))
+        addView(icon, LinearLayout.LayoutParams(dp(46), dp(46)))
         addView(TextView(context).apply {
             text = label
-            textSize = 12f
+            textSize = 10f
             typeface = medium
             setTextColor(F_LABEL)
             gravity = Gravity.CENTER
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(2), dp(8), dp(2), 0)
+            setPadding(dp(1), dp(5), dp(1), 0)
         })
     }
 
@@ -254,10 +254,10 @@ class FavouritesActivity : Activity() {
             imageTintList = ColorStateList.valueOf(F_AMBER)
             background = GradientDrawable().apply {
                 setColor(F_SURFACE)
-                cornerRadius = dp(18).toFloat()
+                cornerRadius = dp(14).toFloat()
                 setStroke(dp(2), F_AMBER, dp(4).toFloat(), dp(3).toFloat())
             }
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
         }
         val cell = cell("Add", plus)
         cell.setOnClickListener {

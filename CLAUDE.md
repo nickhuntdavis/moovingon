@@ -100,14 +100,14 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
 - Current design: dark (graphite `#0D0E11`, reminder 1 in the colour of the day (`dayColour`), amber `#F6C445` for buttons, green `#34D399` for done),
   large clock, reminder cards with no button (tap opens a bottom sheet with the full detail, who added it
   and when, "Not yet, keep it" and the hold-to-confirm control), and a dock ("the app row") of one row of 7: Dad's "Add" button (a dashed amber "+") in the first place once
-  reminders are connected, then up to 6 favourite apps (`DOCK_COLUMNS`, `DOCK_SIZE`). Sizes were made smaller on
+  reminders are connected, then up to 6 favourite apps (`DOCK_COLUMNS`, `DOCK_SIZE`), icons only (no labels). Sizes were made smaller on
   Nick's request (clock 52sp, reminder 1 at 20sp, others 15sp and 13sp, icons 40dp). It opens a panel: "What do you want to remember?", then "Put it at the top" or "Put it at the bottom".
 - The card subtitle is the first line of `Detail`. The sheet shows all of it.
 - The dock defaults to one row of 5 (Phone, WhatsApp, Messages, Camera, Photos), skipping any not installed.
   The "Add" button comes first, then the apps. The family can choose their own from the hidden menu ("Choose dock apps").
 - Favourites page (`FavouritesActivity`): swipe left on the home screen (finger moving left) and it slides in
-  from the right; swipe right or Back to return. "Most used" (4 apps not already on the page) sits at its bottom;
-  hold one for "Add to this page". Up to 6 rows of 4 (`PAGE_SIZE`, `Store.pageApps`). Dad adds with the
+  from the right; swipe right or Back to return. "Most used" (6 apps not already on the page) sits at its bottom;
+  hold one for "Add to this page". Up to 6 rows of 6 (`PAGE_COLUMNS`, `PAGE_SIZE`, `Store.pageApps`). Dad adds with the
   dashed "+" (opens All apps in pick mode, `DrawerActivity.PICK`), or "Add to Favourites page" from the hold menu in
   All apps. Hold and drag to move; hold and let go for "Remove from this page". The dock is called "the app row" in
   menus so the two do not get mixed up.

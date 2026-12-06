@@ -171,7 +171,7 @@ class MainActivity : Activity() {
         dock = GridLayout(this).apply {
             columnCount = DOCK_COLUMNS
             background = rounded(SURFACE, LINE, 24f)
-            setPadding(dp(4), dp(12), dp(4), dp(8))
+            setPadding(dp(4), dp(10), dp(4), dp(10))
         }
         val dockParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1036,35 +1036,35 @@ class MainActivity : Activity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = sheetBackground()
-            setPadding(dp(24), dp(10), dp(24), dp(20))
+            setPadding(dp(20), dp(8), dp(20), dp(16))
         }
         val handleBar = View(this).apply { background = rounded(HANDLE, null, 2f) }
         val handleParams = LinearLayout.LayoutParams(dp(40), dp(4))
         handleParams.gravity = Gravity.CENTER_HORIZONTAL
-        handleParams.bottomMargin = dp(20)
+        handleParams.bottomMargin = dp(14)
         panel.addView(handleBar, handleParams)
         panel.addView(TextView(this).apply {
             text = "NEW REMINDER"
-            textSize = 12f
+            textSize = 11f
             typeface = medium
             letterSpacing = 0.12f
             setTextColor(AMBER)
         })
         val title = TextView(this).apply {
             text = "What do you want to remember?"
-            textSize = 26f
+            textSize = 20f
             typeface = medium
             setTextColor(TEXT)
-            setPadding(0, dp(8), 0, dp(14))
+            setPadding(0, dp(6), 0, dp(10))
         }
         panel.addView(title)
         val words = android.widget.EditText(this).apply {
             hint = "Type here, or tap the microphone"
-            textSize = 18f
+            textSize = 16f
             setTextColor(TEXT)
             setHintTextColor(MUTED)
             background = rounded(TILE, LINE, 16f)
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
                 android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
             maxLines = 4
@@ -1085,24 +1085,24 @@ class MainActivity : Activity() {
         val privateRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(14), 0, 0)
+            setPadding(0, dp(10), 0, 0)
             isClickable = true
             setOnClickListener { onlyMe = !onlyMe; showTick() }
         }
-        privateRow.addView(tickBox, LinearLayout.LayoutParams(dp(26), dp(26)))
+        privateRow.addView(tickBox, LinearLayout.LayoutParams(dp(22), dp(22)))
         val privateWords = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), 0, 0, 0)
         }
         privateWords.addView(TextView(this).apply {
             text = "Only for me"
-            textSize = 16f
+            textSize = 14f
             typeface = medium
             setTextColor(TEXT)
         })
         privateWords.addView(TextView(this).apply {
             text = "The family will not see it"
-            textSize = 13f
+            textSize = 12f
             setTextColor(MUTED)
         })
         privateRow.addView(privateWords)
@@ -1122,30 +1122,30 @@ class MainActivity : Activity() {
         }
         fun bigButton(label: String, fill: Int, ink: Int, action: () -> Unit) = TextView(this).apply {
             text = label
-            textSize = 16f
+            textSize = 15f
             typeface = medium
             gravity = Gravity.CENTER
             setTextColor(ink)
-            background = rounded(fill, null, 18f)
+            background = rounded(fill, null, 15f)
             isClickable = true
             setOnClickListener { action() }
         }
-        val topParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56))
-        topParams.topMargin = dp(18)
+        val topParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
+        topParams.topMargin = dp(14)
         panel.addView(bigButton("Put it at the top", AMBER, AMBER_INK) { add(top = true) }, topParams)
-        val bottomParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56))
-        bottomParams.topMargin = dp(10)
+        val bottomParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
+        bottomParams.topMargin = dp(8)
         panel.addView(bigButton("Put it at the bottom", TEXT, BG) { add(top = false) }, bottomParams)
         val cancel = TextView(this).apply {
             text = "Cancel"
-            textSize = 15f
+            textSize = 14f
             typeface = medium
             gravity = Gravity.CENTER
             setTextColor(MUTED)
             isClickable = true
             setOnClickListener { dialog.dismiss() }
         }
-        panel.addView(cancel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).also { it.topMargin = dp(6) })
+        panel.addView(cancel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)).also { it.topMargin = dp(4) })
 
         dialog.setOnDismissListener { if (sheet === dialog) sheet = null; render() }
         sheet = dialog
@@ -1182,14 +1182,7 @@ class MainActivity : Activity() {
                 }
                 setPadding(dp(10), dp(10), dp(10), dp(10))
             }, LinearLayout.LayoutParams(dp(40), dp(40)))
-            add.addView(TextView(this).apply {
-                text = "Add"
-                textSize = 10f
-                typeface = medium
-                setTextColor(QUIET)
-                gravity = Gravity.CENTER
-                setPadding(0, dp(6), 0, 0)
-            })
+            add.contentDescription = "Add a reminder"
             val params = GridLayout.LayoutParams(GridLayout.spec(0), GridLayout.spec(0, 1f))
             params.width = 0
             params.setMargins(dp(1), 0, dp(1), 0)
@@ -1243,16 +1236,7 @@ class MainActivity : Activity() {
                     else -> true
                 }
             }
-            cell.addView(TextView(this).apply {
-                text = app.label
-                textSize = 10f
-                typeface = medium
-                setTextColor(QUIET)
-                gravity = Gravity.CENTER
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, dp(6), 0, 0)
-            })
+            cell.contentDescription = app.label  // icons only, no labels
             val params = GridLayout.LayoutParams(GridLayout.spec(0), GridLayout.spec(index, 1f))
             params.width = 0
             params.setMargins(dp(1), 0, dp(1), 0)
