@@ -105,8 +105,9 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
 - The card subtitle is the first line of `Detail`. The sheet shows all of it.
 - The dock defaults to one row of 5 (Phone, WhatsApp, Messages, Camera, Photos), skipping any not installed.
   The "Add" button comes first, then the apps. The family can choose their own from the hidden menu ("Choose dock apps").
-- Favourites page (`FavouritesActivity`): swipe right on the home screen (finger moving right) and it slides in
-  from the left; swipe left or Back to return. Up to 6 rows of 4 (`PAGE_SIZE`, `Store.pageApps`). Dad adds with the
+- Favourites page (`FavouritesActivity`): swipe left on the home screen (finger moving left) and it slides in
+  from the right; swipe right or Back to return. "Most used" (4 apps not already on the page) sits at its bottom;
+  hold one for "Add to this page". Up to 6 rows of 4 (`PAGE_SIZE`, `Store.pageApps`). Dad adds with the
   dashed "+" (opens All apps in pick mode, `DrawerActivity.PICK`), or "Add to Favourites page" from the hold menu in
   All apps. Hold and drag to move; hold and let go for "Remove from this page". The dock is called "the app row" in
   menus so the two do not get mixed up.
@@ -118,7 +119,7 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
   All apps ("Add to favourites"). The first change turns the default set into a stored list (`Store.dockApps`);
   `NO_FAVOURITES` marks a deliberately empty dock.
 - Swipe up anywhere on the home screen (or tap the search bar) opens All apps (`DrawerActivity`): a 4-column
-  grid with a search box, with "Most used" (up to 8, two rows: most and lately used, topped up with the dock favourites, always shown unless searching) above it. Swipe up works from anywhere, the app row and
+  grid with a search box, with "Most used" (up to 8, two rows: most and lately used, topped up with the dock favourites, always shown unless searching) above it. Most used is the list's header, so it scrolls away (not fixed). Swipe up works from anywhere, the app row and
   search bar included (on the reminders only once they cannot scroll further). Swipe down closes it whenever the visible
   list is at its top (searching too), and always when it starts above the list. Swipes are detected in `SwipeLayout.dispatchTouchEvent`, before child
   lists can claim the touch: do not move this back to `onInterceptTouchEvent`, where lists block it.

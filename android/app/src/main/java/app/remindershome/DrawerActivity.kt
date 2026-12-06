@@ -80,7 +80,7 @@ class DrawerActivity : Activity() {
     private lateinit var store: Store
     private val picking: Boolean get() = intent.getBooleanExtra(PICK, false)
     private lateinit var search: EditText
-    private lateinit var grid: GridView
+    private lateinit var grid: ListView
     private lateinit var results: ListView
     private lateinit var allLabel: View
     private lateinit var recentBox: LinearLayout
@@ -168,7 +168,6 @@ class DrawerActivity : Activity() {
         recentBox.addView(recentRow)
         recentBox.addView(View(this).apply { setBackgroundColor(D_LINE) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
-        root.addView(recentBox)
 
         allLabel = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -181,30 +180,26 @@ class DrawerActivity : Activity() {
                 setTextColor(D_MUTED)
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(TextView(context).apply {
-                text = "Hold an app to add it to favourites"
+                text = "Hold an app for more"
                 textSize = 12f
                 setTextColor(D_FAINT)
             })
         }
-        root.addView(allLabel)
+
+        // Most used and the "All apps" heading scroll away with the list (they are its header).
+        val listTop = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        listTop.addView(recentBox)
+        listTop.addView(allLabel)
 
         val body = FrameLayout(this)
-        grid = GridView(this).apply {
-            numColumns = 4
-            verticalSpacing = dp(22)
-            horizontalSpacing = dp(8)
+        grid = ListView(this).apply {
+            divider = null
             selector = rounded(Color.TRANSPARENT, 0)
             isVerticalScrollBarEnabled = false
             clipToPadding = false
             setPadding(0, 0, 0, dp(24))
-            adapter = gridAdapter
-            setOnItemClickListener { _, _, position, _ ->
-                if (position < apps.size) launch(apps[position]) else hiddenAppsMenu()
-            }
-            setOnItemLongClickListener { _, _, position, _ ->
-                if (position < apps.size) appMenu(apps[position]) else hiddenAppsMenu()
-                true
-            }
+            addHeaderView(listTop, null, false)
+            adapter = rowsAdapter
         }
         // Swipe down closes All apps whenever the visible list is at its top, even mid-search.
         // Starting above the list (handle, search box, recently used) always closes it.
@@ -388,6 +383,7 @@ class DrawerActivity : Activity() {
         val hiddenKeys = store.hiddenApps
         apps = allApps.filter { it.key !in hiddenKeys }
         gridAdapter.notifyDataSetChanged()
+        rowsAdapter.notifyDataSetChanged()
         showRecent()
     }
 
@@ -462,6 +458,37 @@ class DrawerActivity : Activity() {
             }
             .setNegativeButton("Close", null)
             .show()
+    }
+
+    /** The app grid as rows of 4, so it can sit in a list under a header that scrolls away. */
+    private val rowsAdapter = object : BaseAdapter() {
+        override fun getCount() = (gridAdapter.count + 3) / 4
+        override fun getItem(position: Int) = position
+        override fun getItemId(position: Int) = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val row = LinearLayout(this@DrawerActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 0, 0, dp(22))
+            }
+            for (column in 0 until 4) {
+                val index = position * 4 + column
+                val params = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                params.setMargins(dp(4), 0, dp(4), 0)
+                if (index >= gridAdapter.count) {
+                    row.addView(View(this@DrawerActivity), params)
+                    continue
+                }
+                val cell = gridAdapter.getView(index, null, row)
+                cell.isClickable = true
+                cell.setOnClickListener { if (index < apps.size) launch(apps[index]) else hiddenAppsMenu() }
+                cell.setOnLongClickListener {
+                    if (index < apps.size) appMenu(apps[index]) else hiddenAppsMenu()
+                    true
+                }
+                row.addView(cell, params)
+            }
+            return row
+        }
     }
 
     private val gridAdapter = object : BaseAdapter() {

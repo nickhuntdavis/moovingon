@@ -34,7 +34,7 @@ private const val F_AMBER = 0xFFF6C445.toInt()
 private const val PICK_REQUEST = 21
 
 /**
- * The Favourites page, one swipe right from the home screen: up to 6 rows of 4 apps that Dad chooses
+ * The Favourites page, one swipe left from the home screen: up to 6 rows of 4 apps that Dad chooses
  * himself. "+" picks one from All apps; hold and drag moves one; hold and let go offers to remove it.
  */
 class FavouritesActivity : Activity() {
@@ -43,6 +43,7 @@ class FavouritesActivity : Activity() {
     private lateinit var store: Store
     private lateinit var grid: GridLayout
     private lateinit var root: SwipeLayout
+    private lateinit var mostUsed: LinearLayout
     private val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
@@ -56,11 +57,10 @@ class FavouritesActivity : Activity() {
         root = SwipeLayout(this, upward = false).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(F_BG)
-            setPadding(dp(20), dp(32), dp(20), dp(20))
             fitsSystemWindows = true
             canSwipe = { _, _ -> false }
-            // Swipe left (finger moving to the left) goes back to the home screen.
-            onSwipeSideways = { toRight -> if (!toRight) finish() }
+            // Swipe right (finger moving to the right) goes back to the home screen.
+            onSwipeSideways = { toRight -> if (toRight) finish() }
         }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -74,14 +74,29 @@ class FavouritesActivity : Activity() {
             setTextColor(F_TEXT)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         top.addView(TextView(this).apply {
-            text = "Swipe left to go back"
+            text = "Swipe right to go back"
             textSize = 12f
             setTextColor(F_FAINT)
         })
-        root.addView(top)
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(32), dp(20), dp(20))
+        }
+        page.addView(top)
 
         grid = GridLayout(this).apply { columnCount = 4 }
-        root.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        page.addView(grid, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // Pushes Most used to the bottom of the screen.
+        page.addView(View(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        mostUsed = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(mostUsed)
+
+        val scroll = android.widget.ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            addView(page)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
     }
 
@@ -92,7 +107,7 @@ class FavouritesActivity : Activity() {
 
     override fun finish() {
         super.finish()
-        overridePendingTransition(0, R.anim.slide_out_left)
+        overridePendingTransition(0, R.anim.slide_out_right)
     }
 
     /** The page's apps, skipping any that are no longer installed. */
@@ -116,6 +131,77 @@ class FavouritesActivity : Activity() {
         val apps = pageApps()
         apps.forEachIndexed { index, app -> grid.addView(appCell(app), cellParams(index)) }
         if (apps.size < PAGE_SIZE) grid.addView(addCell(), cellParams(apps.size))
+        buildMostUsed(apps.map { it.key }.toSet())
+    }
+
+    /** One row of the 4 apps he uses most and lately, leaving out ones already on this page and hidden ones. */
+    private fun buildMostUsed(onPage: Set<String>) {
+        mostUsed.removeAllViews()
+        val pm = packageManager
+        val hidden = store.hiddenApps
+        val packagesOnPage = onPage.map { it.substringBefore('/') }.toSet()
+        val top = store.usage().entries.sortedByDescending { it.value }
+            .filter { it.value > 0.05 && it.key !in hidden && it.key.substringBefore('/') !in packagesOnPage }
+            .mapNotNull { (key, _) ->
+                val component = ComponentName.unflattenFromString(key) ?: return@mapNotNull null
+                if (component.packageName == packageName) return@mapNotNull null
+                try {
+                    val info = pm.getActivityInfo(component, 0)
+                    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(component)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                    PageApp(key, info.loadLabel(pm).toString(), try { info.loadIcon(pm) } catch (e: Exception) { null }, intent)
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            .distinctBy { it.key.substringBefore('/') }
+            .take(4)
+        if (top.isEmpty()) return
+        mostUsed.addView(View(this).apply { setBackgroundColor(0xFF262930.toInt()) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+        mostUsed.addView(TextView(this).apply {
+            text = "MOST USED"
+            textSize = 12f
+            typeface = medium
+            letterSpacing = 0.14f
+            setTextColor(0xFF8C93A0.toInt())
+            setPadding(dp(4), dp(16), dp(4), dp(12))
+        })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (app in top) {
+            val icon = ImageView(this).apply {
+                if (app.icon != null) setImageDrawable(app.icon) else setImageResource(android.R.drawable.sym_def_app_icon)
+            }
+            val cell = cell(app.label, icon)
+            cell.setOnClickListener { launchApp(app) }
+            cell.setOnLongClickListener {
+                AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle(app.label)
+                    .setItems(arrayOf("Add to this page")) { _, _ ->
+                        if (store.pageApps.size >= PAGE_SIZE) {
+                            Toast.makeText(this, "This page is full ($PAGE_SIZE). Remove one first.", Toast.LENGTH_LONG).show()
+                        } else {
+                            store.pageApps = store.pageApps + app.key
+                            build()
+                        }
+                    }
+                    .setNegativeButton("Close", null)
+                    .show()
+                true
+            }
+            row.addView(cell, LinearLayout.LayoutParams(0, dp(96), 1f))
+        }
+        repeat(4 - top.size) { row.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f)) }
+        mostUsed.addView(row)
+    }
+
+    private fun launchApp(app: PageApp) {
+        store.recordLaunch(app.key)
+        try {
+            startActivity(app.intent)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "That could not be opened", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun cellParams(index: Int) = GridLayout.LayoutParams(
@@ -149,14 +235,7 @@ class FavouritesActivity : Activity() {
             if (app.icon != null) setImageDrawable(app.icon) else setImageResource(android.R.drawable.sym_def_app_icon)
         }
         val cell = cell(app.label, icon)
-        cell.setOnClickListener {
-            store.recordLaunch(app.key)
-            try {
-                startActivity(app.intent)
-            } catch (e: ActivityNotFoundException) {
-                Toast.makeText(this, "That could not be opened", Toast.LENGTH_LONG).show()
-            }
-        }
+        cell.setOnClickListener { launchApp(app) }
         // Hold to pick it up and drag it onto another place. Let go without moving: the menu.
         cell.setOnLongClickListener {
             root.cancelGesture()

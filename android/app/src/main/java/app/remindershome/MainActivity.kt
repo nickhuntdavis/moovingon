@@ -104,8 +104,8 @@ class MainActivity : Activity() {
         val root = SwipeLayout(this, upward = true).apply {
             orientation = LinearLayout.VERTICAL
             onSwipe = { openDrawer(focusSearch = false) }
-            // Swipe right (finger moving to the right): the Favourites page slides in from the left.
-            onSwipeSideways = { toRight -> if (toRight && sheet?.isShowing != true) openFavourites() }
+            // Swipe left (finger moving to the left): the Favourites page slides in from the right.
+            onSwipeSideways = { toRight -> if (!toRight && sheet?.isShowing != true) openFavourites() }
             setPadding(dp(16), dp(20), dp(16), dp(12))
             fitsSystemWindows = true
             // Settings are for the family: a long, deliberate 3-second hold, so Dad does not open them by chance.
@@ -1302,7 +1302,7 @@ class MainActivity : Activity() {
     private fun openFavourites() {
         if (isFinishing) return
         startActivity(Intent(this, FavouritesActivity::class.java))
-        overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right_little)
+        overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left_little)
     }
 
     private fun openDrawer(focusSearch: Boolean) {
