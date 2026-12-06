@@ -183,6 +183,8 @@ class MainActivity : Activity() {
         EditText(this).apply {
             this.hint = hint
             inputType = type
+            // Android switches password boxes to a typewriter font; keep the normal one.
+            typeface = Typeface.DEFAULT
             textSize = 17f
             setTextColor(INK)
             setHintTextColor(SOFT)
