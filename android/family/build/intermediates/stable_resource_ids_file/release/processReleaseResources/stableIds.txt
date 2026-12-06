@@ -1,0 +1,5 @@
+app.remindershome.family:style/FamilyTheme = 0x7f040000
+app.remindershome.family:string/app_name = 0x7f030000
+app.remindershome.family:drawable/ic_launcher = 0x7f020000
+app.remindershome.family:color/go = 0x7f010001
+app.remindershome.family:color/bg = 0x7f010000

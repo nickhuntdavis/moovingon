@@ -13,9 +13,10 @@ on purpose. Do not restore it.
 | --- | --- | --- |
 | Launcher app | `android/` | Kotlin, no AndroidX, no third-party libraries. minSdk 26, targetSdk 34. |
 | Family page | `web/index.html` | One static file, vanilla JS, no build step. |
+| Family app | `android/family/` | Android app for the family (`app.remindershome.family`): same features as the family page, same API. |
 | API | `netlify/functions/api.js` | One Netlify function, CommonJS, no dependencies (Node 18 `fetch`). |
 | Table template | `baserow-import.csv` | Imported into Baserow once to create the table. |
-| Installable APK | `web/reminders-home.apk` | Served by Netlify so the phone can download it. |
+| Installable APKs | `web/reminders-home.apk`, `web/reminders-family.apk` | Served by Netlify so phones can download them. |
 
 Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `Image` (a photo's web address), `Prominence`
 (`big` / `normal` / `quiet`, no longer used: order now sets size), `Position`, `Status` (`active` / `done` / `removed`), `Added by`,
@@ -24,7 +25,8 @@ Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `
 ## How the pieces talk
 
 - Phone: `GET /api/device/reminders` and `POST /api/device/complete`, header `X-Device-Key`.
-- Family page: `GET/POST /api/family/reminders`, `PATCH /api/family/reminders/:id`, `POST /api/family/upload`, header `X-Family-Password`.
+- Family page and family app: `GET/POST /api/family/reminders`, `PATCH /api/family/reminders/:id`, `POST /api/family/upload`, header `X-Family-Password`.
+  Android's HTTP client cannot send PATCH, so the family app sends POST with `X-HTTP-Method-Override: PATCH`, which the API accepts.
 - Photos: the family page shrinks them to 1600 px JPEG, the API stores them with Baserow's file upload and saves
   the returned address in `Image`. Anyone with that (unguessable) address can view the photo.
 - `netlify.toml` redirects `/api/*` to the function. The Baserow token only exists on the server.
@@ -42,7 +44,8 @@ Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `
 - Back does nothing on the home screen. Holding any empty part of the home screen (the date and clock count as
   empty; reminders, the search bar and the dock do not) opens the Settings panel. There is no hidden clock hold any more.
 - Home screen order, most important first (Nick's call): the clock (largest text on screen, on the left), then to
-  its right the day of the week, the date and the part of the day (morning, afternoon, evening, night), then reminder 1, reminders 2 to 4,
+  its right "Sunday afternoon" on one line at one size (only the day coloured; part of day is morning, afternoon,
+  evening or night) with the date under it, then reminder 1, reminders 2 to 4,
   reminders 5 to 7, the search bar, then the app row at the very bottom (search stays above the apps).
 - The app works as a plain launcher before it is connected: no setup screen blocks it. The site address and
   device key are entered later from the Settings panel (Connect reminders). Nothing secret is compiled into the APK.
@@ -53,6 +56,7 @@ Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `
 # APK (needs the Android SDK: platforms;android-34, build-tools;34.0.0, and ANDROID_HOME set)
 cd android && gradle --no-daemon assembleRelease
 cp app/build/outputs/apk/release/app-release.apk ../web/reminders-home.apk
+cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.apk
 ```
 
 - There is no Gradle wrapper. Use Gradle 8.14.x with AGP 8.5.2 and Kotlin 1.9.24.
@@ -99,6 +103,10 @@ cp app/build/outputs/apk/release/app-release.apk ../web/reminders-home.apk
   "Background photo", or the Settings panel). It is stored on the phone only (`Background`), with a dark shade over it.
 - The phone uses the system sans-serif font. The canvas uses Inter and Space Grotesk, which are not bundled.
 - Setup and the app list use a light theme (`FamilyTheme`). They are for the family, not Dad.
+- The family app (`android/family/`) is light too, built in code like the launcher. One screen: connect (site, name,
+  family password), add a reminder (words, detail, photo), the 7 on screen with size labels, waiting, history.
+  Tap a reminder for move up/down/to the top, edit, photo, take off. Other apps can share a photo or text into it.
+  It is not on the design canvas.
 - Do not spend time on accessibility audits (WCAG, contrast, aria) unless Nick asks.
 
 ## Conventions

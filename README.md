@@ -6,6 +6,7 @@ A home screen for Dad's Android phone that shows up to 7 reminders set by the fa
 | --- | --- | --- |
 | Launcher app | `android/` | Replaces the home screen. Shows the date and time, the reminders, and a dock of up to 10 apps. |
 | Family page | `web/index.html` | Add, reorder, edit and remove reminders. Shows when each was marked done. |
+| Family app | `android/family/` | The same as the family page, as an Android app. |
 | API | `netlify/functions/api.js` | Sits between the Baserow table, the family page and the phone. |
 
 ## Set up (about 30 minutes, once)
@@ -38,6 +39,14 @@ A home screen for Dad's Android phone that shows up to 7 reminders set by the fa
 3. To connect the reminders: hold an empty part of the home screen, choose **Connect reminders**, enter the site address and the device key, press **Save and test**, and check it says "Connected".
 4. In Settings, Apps, Reminders Home, Battery: choose "Unrestricted".
 
+### 4. Family app (optional, 5 minutes per phone, Android only)
+
+1. On a family member's phone, open `https://YOUR-SITE.netlify.app/reminders-family.apk` in Chrome and install it.
+2. Open **Dad's reminders**, enter the site address, your name and the family password, and press **Connect**.
+3. To add a reminder from a photo: in Photos, tap Share and choose **Dad's reminders**.
+
+iPhones use the family web page instead.
+
 ## How it behaves
 
 - The phone fetches the list every time the home screen appears (unlock, Home button) and every minute while it is showing.
@@ -45,7 +54,7 @@ A home screen for Dad's Android phone that shows up to 7 reminders set by the fa
 - To mark something done, Dad taps the reminder. A panel slides up with the full detail, **Not yet, keep it**, and a green button he must press and hold for 3 seconds. Letting go early cancels.
 - Up to 7 reminders show. Order sets size: number 1 is large, 2 to 4 medium, 5 to 7 small. Extra ones wait in a queue and appear when a slot frees up.
 - **Settings panel on the phone:** hold any empty part of the home screen, including the date and clock (background photo, favourite apps, all apps, refresh reminders, connect reminders, default home app, phone settings).
-- The clock is the largest text on the screen, on the left. To its right: the day of the week, the date, and "morning", "afternoon", "evening" or "night".
+- The clock is the largest text on the screen, on the left. To its right: "Sunday afternoon" on one line (the day in colour), with the date under it.
 - Each day has its own colour, every week: Monday blue, Tuesday green, Wednesday yellow, Thursday pink, Friday orange, Saturday red, Sunday violet.
 - The first line of a reminder's extra detail shows on the card. The rest shows when he taps it.
 - **All apps:** swipe up anywhere on the home screen, or tap the search bar. Swipe down from the top to go back home. The 4 apps he has used most lately are shown first.

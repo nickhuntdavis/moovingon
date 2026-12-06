@@ -64,8 +64,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var scroll: ScrollView
     private lateinit var header: View
-    private lateinit var partOfDay: TextView
-    private lateinit var dayName: TextView
+    private lateinit var dayLine: TextView
     private lateinit var searchBar: View
     private lateinit var backgroundPhoto: ImageView
     private lateinit var backgroundShade: View
@@ -270,8 +269,8 @@ class MainActivity : Activity() {
     // ---------- Header: date and big clock ----------
 
     /**
-     * Time, day and date. The clock is the biggest thing on the screen, on the left. To its right: the day of the
-     * week in its own colour (the same colour every week), the date, and "morning", "afternoon", "evening" or "night".
+     * Time, day and date. The clock is the biggest thing on the screen, on the left. To its right: "Sunday afternoon"
+     * on one line (the day in its own colour, the same every week), and the date under it.
      */
     private fun buildHeader(): View {
         val box = LinearLayout(this).apply {
@@ -282,7 +281,7 @@ class MainActivity : Activity() {
         box.addView(TextClock(this).apply {
             format12Hour = "h:mm"
             format24Hour = "HH:mm"
-            textSize = 68f
+            textSize = 64f
             letterSpacing = -0.03f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             includeFontPadding = false
@@ -290,32 +289,26 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
         })
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        // Long names ("Wednesday") shrink to fit beside the clock rather than wrap.
+        // Long lines ("Wednesday afternoon") shrink to fit beside the clock rather than wrap.
         fun fit(view: TextView, max: Int) {
             view.maxLines = 1
             view.setAutoSizeTextTypeUniformWithConfiguration(14, max, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
-        dayName = TextClock(this).apply {
-            format12Hour = "EEEE"
-            format24Hour = "EEEE"
+        // "Sunday afternoon": one line, one size, only the day in its colour.
+        dayLine = TextView(this).apply {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             includeFontPadding = false
-            fit(this, 28)
+            setTextColor(Color.WHITE)
+            fit(this, 26)
         }
-        words.addView(dayName, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
+        words.addView(dayLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(32)))
         words.addView(TextClock(this).apply {
             format12Hour = "d MMMM"
             format24Hour = "d MMMM"
             typeface = medium
             setTextColor(DATE)
             fit(this, 18)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(25)))
-        partOfDay = TextView(this).apply {
-            typeface = medium
-            setTextColor(AMBER)
-            fit(this, 18)
-        }
-        words.addView(partOfDay, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(25)))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)).also { it.topMargin = dp(2) })
         val wordsParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         wordsParams.leftMargin = dp(16)
         box.addView(words, wordsParams)
@@ -342,8 +335,12 @@ class MainActivity : Activity() {
             in 17..20 -> "evening"
             else -> "night"
         }
-        partOfDay.text = part
-        dayName.setTextColor(dayColour(java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)))
+        val now = java.util.Calendar.getInstance()
+        val day = java.text.SimpleDateFormat("EEEE", Locale.getDefault()).format(now.time)
+        val line = android.text.SpannableString("$day $part")
+        line.setSpan(android.text.style.ForegroundColorSpan(dayColour(now.get(java.util.Calendar.DAY_OF_WEEK))),
+            0, day.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        dayLine.text = line
     }
 
     // ---------- Settings panel (hold an empty part of the home screen) ----------

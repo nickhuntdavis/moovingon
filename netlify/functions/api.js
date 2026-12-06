@@ -128,7 +128,9 @@ exports.handler = async (event) => {
       .replace(/^\/\.netlify\/functions\/api/, '')
       .replace(/^\/api/, '')
       .replace(/\/$/, '');
-    const method = event.httpMethod;
+    // Android's built-in HTTP client cannot send PATCH, so the family app sends POST with this header.
+    const override = header(event, 'X-HTTP-Method-Override').toUpperCase();
+    const method = event.httpMethod === 'POST' && override === 'PATCH' ? 'PATCH' : event.httpMethod;
     let body = {};
     if (event.body) {
       try {
