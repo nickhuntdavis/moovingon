@@ -146,6 +146,7 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
   "Background photo", or the Settings panel). It is stored on the phone only (`Background`), with a dark shade over it.
 - The phone uses the system sans-serif font. The canvas uses Inter and Space Grotesk, which are not bundled.
 - Setup and the app list use a light theme (`FamilyTheme`). They are for the family, not Dad.
+- The family page (`web/index.html`) uses the same dark design: graphite, amber buttons, reminder 1 in the day colour.
 - The family app (`android/family/`) uses the launcher's dark design (same palette; amber for reminder 1 and main
   buttons, amber small capitals over sections, dark dialogs), built in code like the launcher. One screen: connect (site, name,
   family password; "Connected as ..." under the title), a "New reminder" button that opens the add form (words,

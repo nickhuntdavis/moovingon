@@ -6,70 +6,84 @@
 <meta name="robots" content="noindex">
 <title>Dad's reminders</title>
 <style>
-  :root { --ink:#1f2933; --soft:#62707d; --line:#dfe3e8; --bg:#f6f4ef; --card:#fff; --big:#ffe08a; --go:#1f6f4a; --stop:#a33a2b; }
+  /* The launcher's dark design: graphite, the day colour for reminder 1, amber for buttons, green for done. */
+  :root { --ink:#F3F4F6; --body:#C9CDD4; --soft:#8C93A0; --faint:#5B616D; --line:#262930; --bg:#0D0E11; --card:#17191E;
+          --tile:#22252C; --amber:#F6C445; --amber-ink:#1A1405; --big:#F6C445; --go:#34D399; --stop:#F87171; --red:#DC2626; }
   * { box-sizing: border-box; }
+  html { color-scheme: dark; }
   body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
-  main { max-width:640px; margin:0 auto; padding:20px 16px 80px; }
-  h1 { font-size:26px; margin:8px 0 2px; }
-  h2 { font-size:17px; margin:32px 0 10px; }
-  p.sub { color:var(--soft); margin:0 0 8px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
-  .card.big { background:var(--big); border-color:#e6c460; }
-  .card.quiet { background:#eceef0; }
-  .card.critical { background:#DC2626; border:2px solid #FCA5A5; color:#fff; box-shadow:0 0 18px rgba(220,38,38,.45); }
-  .card.critical .slot, .card.critical .meta, .card.critical .detail { color:#FFE4E6; }
+  main { max-width:640px; margin:0 auto; padding:24px 18px 96px; }
+  h1 { font-size:28px; margin:2px 0 2px; letter-spacing:-.01em; }
+  h1::before { content:'FAMILY'; display:block; font-size:12px; font-weight:700; letter-spacing:.12em; color:var(--amber); margin-bottom:4px; }
+  h2 { font-size:20px; margin:32px 0 10px; }
+  p.sub { color:var(--soft); margin:0 0 8px; font-size:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:16px; margin-bottom:10px; }
+  .card.big { background:var(--big); border-color:transparent; color:var(--amber-ink); }
+  .card.big .slot, .card.big .meta, .card.big .detail, .card.big .repeats, .card.big .repeats .ok, .card.big .repeats .wait { color:rgba(13,14,17,.7); }
+  .card.big button { background:rgba(0,0,0,.12); border-color:transparent; color:var(--amber-ink); }
+  .card.quiet { background:transparent; }
+  .card.critical { background:var(--red); border:2px solid #FCA5A5; color:#fff; box-shadow:0 0 22px rgba(220,38,38,.55); }
+  .card.critical .slot, .card.critical .meta, .card.critical .detail, .card.critical .repeats { color:#FFE4E6; }
   .card.critical .text { font-size:23px; }
-  button.critical { border-color:#DC2626; color:#DC2626; font-weight:700; }
-  dialog.agree { border:0; border-radius:16px; padding:20px; max-width:420px; }
-  dialog.agree label { display:flex; gap:10px; align-items:flex-start; font-weight:700; margin:14px 0; }
-  dialog.agree input { width:22px; height:22px; accent-color:#DC2626; flex:none; }
-  .card.waiting { opacity:.75; border-style:dashed; }
+  .card.critical button { background:rgba(0,0,0,.18); border-color:transparent; color:#fff; }
+  button.critical { border-color:var(--stop); color:var(--stop); font-weight:700; }
+  dialog.agree { border:1px solid var(--line); border-radius:20px; padding:22px; max-width:420px; background:var(--card); color:var(--ink); }
+  dialog.agree::backdrop { background:rgba(0,0,0,.6); }
+  dialog.agree label { display:flex; gap:10px; align-items:flex-start; font-weight:700; font-size:16px; margin:16px 0; color:var(--ink); }
+  dialog.agree input { width:22px; height:22px; accent-color:var(--red); flex:none; }
+  .card.waiting { opacity:.7; border-style:dashed; background:transparent; }
   .note { font-size:14px; color:var(--soft); margin:-4px 0 12px; }
-  .text { font-size:19px; font-weight:650; overflow-wrap:anywhere; }
-  .card.big .text { font-size:23px; }
-  .card.quiet .text { font-size:16px; font-weight:500; }
-  .detail { margin-top:2px; overflow-wrap:anywhere; }
+  .text { font-size:18px; font-weight:650; overflow-wrap:anywhere; }
+  .card.big .text { font-size:22px; }
+  .card.quiet .text { font-size:16px; font-weight:500; color:var(--body); }
+  .detail { margin-top:2px; overflow-wrap:anywhere; color:var(--body); font-size:15px; }
   .meta { color:var(--soft); font-size:13px; margin-top:6px; }
   .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center; }
   button, select, input, textarea { font:inherit; color:inherit; }
-  button { border:1px solid var(--line); background:#fff; border-radius:10px; padding:8px 12px; cursor:pointer; }
-  button:disabled { opacity:.4; cursor:default; }
-  button.primary { background:var(--go); border-color:var(--go); color:#fff; font-weight:600; padding:12px 18px; }
+  button { border:1px solid transparent; background:var(--tile); color:var(--ink); border-radius:12px; padding:9px 14px; cursor:pointer; font-weight:600; font-size:14px; }
+  button:hover { filter:brightness(1.15); }
+  button:disabled { opacity:.35; cursor:default; filter:none; }
+  button.primary { background:var(--amber); color:var(--amber-ink); font-weight:700; padding:14px 18px; border-radius:16px; font-size:16px; width:100%; }
   button.danger { color:var(--stop); }
-  select { border:1px solid var(--line); border-radius:10px; padding:8px; background:#fff; }
-  input[type=text], input[type=password], textarea { width:100%; border:1px solid var(--line); border-radius:10px; padding:11px; background:#fff; margin-bottom:10px; }
+  select { border:1px solid var(--line); border-radius:14px; padding:11px; background:var(--tile); color:var(--ink); }
+  input[type=text], input[type=password], input[type=time], textarea { width:100%; border:1px solid var(--line); border-radius:14px; padding:12px 14px; background:var(--tile); color:var(--ink); margin-bottom:12px; }
+  input::placeholder, textarea::placeholder { color:var(--faint); }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--amber); outline-offset:1px; }
   textarea { min-height:64px; resize:vertical; }
-  label { display:block; font-size:14px; font-weight:600; margin-bottom:4px; }
+  label { display:block; font-size:13px; font-weight:600; color:var(--soft); margin-bottom:6px; }
   .seg { display:flex; gap:8px; margin-bottom:12px; }
-  .seg label { flex:1; margin:0; border:1px solid var(--line); background:#fff; border-radius:10px; padding:10px 6px; text-align:center; font-weight:500; cursor:pointer; }
+  .seg label { flex:1; margin:0; border:1px solid var(--line); background:var(--tile); color:var(--ink); border-radius:12px; padding:10px 6px; text-align:center; font-weight:500; cursor:pointer; }
   .seg input { position:absolute; opacity:0; }
   .seg input:checked + span { font-weight:700; }
-  .seg label:has(input:checked) { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); }
-  .slot { font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--soft); margin-bottom:4px; }
-  #msg { position:fixed; left:0; right:0; bottom:0; padding:12px 16px; background:var(--ink); color:#fff; text-align:center; display:none; }
-  #msg.err { background:var(--stop); }
+  .seg label:has(input:checked) { background:var(--amber); color:var(--amber-ink); border-color:var(--amber); }
+  .slot { font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--amber); margin-bottom:6px; }
+  #msg { position:fixed; left:16px; right:16px; bottom:20px; max-width:608px; margin:0 auto; padding:14px 18px; background:#1F2A25; border:1px solid var(--go);
+         color:var(--ink); font-weight:600; border-radius:16px; text-align:center; display:none; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+  #msg.err { background:#3A1D20; border-color:var(--stop); color:var(--stop); }
   .empty { color:var(--soft); padding:6px 2px; }
   .hidden { display:none; }
   .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
-  .photo { display:block; width:100%; max-height:220px; object-fit:cover; border-radius:10px; margin:0 0 10px; background:#e5e7eb; }
-  .preview { display:none; position:relative; margin-bottom:10px; }
+  .top button { background:transparent; color:var(--amber); padding:8px 4px; }
+  .photo { display:block; width:100%; max-height:200px; object-fit:cover; border-radius:14px; margin:4px 0 10px; background:var(--tile); }
+  .preview { display:none; position:relative; margin-bottom:12px; }
   .preview.on { display:block; }
-  .preview img { display:block; width:100%; max-height:220px; object-fit:cover; border-radius:10px; }
-  .preview button { position:absolute; right:8px; top:8px; }
-  .pick { display:inline-block; border:1px dashed #b6bec8; border-radius:10px; padding:10px 14px; background:#fff; cursor:pointer; margin-bottom:12px; }
+  .preview img { display:block; width:100%; max-height:220px; object-fit:cover; border-radius:14px; }
+  .preview button { position:absolute; right:8px; top:8px; background:rgba(13,14,17,.8); }
+  .pick { display:block; border:1.5px dashed var(--amber); border-radius:14px; padding:12px 14px; background:transparent; color:var(--amber); text-align:center; font-weight:700; font-size:15px; cursor:pointer; margin-bottom:14px; }
   .pick input { display:none; }
   .repeat { margin-bottom:12px; }
   .repeat select { width:100%; margin-bottom:8px; }
   .days { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
-  .days label { margin:0; font-weight:500; border:1px solid var(--line); border-radius:10px; padding:6px 10px; background:#fff; cursor:pointer; }
-  .days label:has(input:checked) { border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink); font-weight:700; }
+  .days label { margin:0; font-weight:500; color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:7px 11px; background:var(--tile); cursor:pointer; }
+  .days label:has(input:checked) { background:var(--amber); color:var(--amber-ink); border-color:var(--amber); font-weight:700; }
   .days input { position:absolute; opacity:0; }
   .time { display:flex; align-items:center; gap:8px; font-size:14px; color:var(--soft); }
-  .time input { border:1px solid var(--line); border-radius:10px; padding:8px; background:#fff; }
-  .repeats { margin-top:6px; font-size:14px; font-weight:600; }
+  .time input { width:auto; margin:0; padding:8px 10px; }
+  .repeats { margin-top:6px; font-size:14px; font-weight:600; color:var(--body); }
   .repeats .ok { color:var(--go); }
   .repeats .wait { color:var(--soft); font-weight:500; }
   .done-today { border-left:4px solid var(--go); }
+  .done-today .meta { color:var(--go); }
 </style>
 </head>
 <body>
@@ -102,6 +116,7 @@
 
     <h2>Add a reminder</h2>
     <form id="addForm" class="card">
+      <div class="slot">New reminder</div>
       <label for="newText">What should he see?</label>
       <input type="text" id="newText" maxlength="120" placeholder="Take your morning tablets" required>
       <label for="newDetail">Extra line (optional)</label>
@@ -328,12 +343,16 @@ function repeatStatus(r) {
   return el('div', { class: 'repeats' }, repeatText(r.repeat), status);
 }
 
+// Reminder 1 wears the colour of the day, as on his phone: Monday blue … Sunday violet.
+const DAY_COLOURS = ['#A78BFA', '#60A5FA', '#4ADE80', '#FACC15', '#F472B6', '#FB923C', '#F87171'];
+document.documentElement.style.setProperty('--big', DAY_COLOURS[new Date().getDay()]);
+
 // Mission critical takes over Dad's screen, so whoever sets it must tick this, word for word.
 const AGREEMENT = 'this is mission critical and more important than anything else by far';
 function agreeCritical() {
   return new Promise((resolve) => {
     const tick = el('input', { type: 'checkbox' });
-    const yes = el('button', { type: 'button', class: 'primary', disabled: true, style: 'background:#DC2626;border-color:#DC2626' }, 'Make it mission critical');
+    const yes = el('button', { type: 'button', class: 'primary', disabled: true, style: 'background:#DC2626;color:#fff' }, 'Make it mission critical');
     const no = el('button', { type: 'button' }, 'Cancel');
     const box = el('dialog', { class: 'agree' },
       el('h2', { style: 'margin:0 0 8px' }, 'Make it MISSION CRITICAL?'),
