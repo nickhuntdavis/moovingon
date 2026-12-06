@@ -104,6 +104,8 @@ class MainActivity : Activity() {
         val root = SwipeLayout(this, upward = true).apply {
             orientation = LinearLayout.VERTICAL
             onSwipe = { openDrawer(focusSearch = false) }
+            // Swipe right (finger moving to the right): the Favourites page slides in from the left.
+            onSwipeSideways = { toRight -> if (toRight && sheet?.isShowing != true) openFavourites() }
             setPadding(dp(20), dp(26), dp(20), dp(14))
             fitsSystemWindows = true
             // Settings are for the family: a long, deliberate 3-second hold, so Dad does not open them by chance.
@@ -1260,7 +1262,7 @@ class MainActivity : Activity() {
         val key = app.key ?: return
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(app.label)
-            .setItems(arrayOf("Remove from favourites", "Add other apps")) { _, which ->
+            .setItems(arrayOf("Remove from the app row", "Add other apps")) { _, which ->
                 when (which) {
                     0 -> { removeFavourite(this, store, key); buildDock() }
                     1 -> openDrawer(focusSearch = false)
@@ -1268,6 +1270,12 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Close", null)
             .show()
+    }
+
+    private fun openFavourites() {
+        if (isFinishing) return
+        startActivity(Intent(this, FavouritesActivity::class.java))
+        overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right_little)
     }
 
     private fun openDrawer(focusSearch: Boolean) {

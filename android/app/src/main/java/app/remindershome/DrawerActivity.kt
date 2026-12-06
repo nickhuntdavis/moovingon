@@ -58,6 +58,9 @@ private const val CONTACTS_REQUEST = 7
 class DrawerActivity : Activity() {
     companion object {
         const val FOCUS_SEARCH = "focusSearch"
+        /** Opened to choose an app for the Favourites page: tapping an app returns its key as [PICKED]. */
+        const val PICK = "pick"
+        const val PICKED = "picked"
     }
 
     private class App(val label: String, val key: String, val intent: Intent, var icon: Drawable? = null)
@@ -75,6 +78,7 @@ class DrawerActivity : Activity() {
     }
 
     private lateinit var store: Store
+    private val picking: Boolean get() = intent.getBooleanExtra(PICK, false)
     private lateinit var search: EditText
     private lateinit var grid: GridView
     private lateinit var results: ListView
@@ -227,6 +231,7 @@ class DrawerActivity : Activity() {
         setContentView(root)
         loadApps()
 
+        if (picking) Toast.makeText(this, "Tap the app to add", Toast.LENGTH_LONG).show()
         if (intent.getBooleanExtra(FOCUS_SEARCH, false)) {
             search.requestFocus()
             main.postDelayed({
@@ -340,6 +345,12 @@ class DrawerActivity : Activity() {
     }
 
     private fun launch(app: App) {
+        if (picking) {
+            // Choosing an app for the Favourites page: hand it back instead of opening it.
+            setResult(RESULT_OK, Intent().putExtra(PICKED, app.key))
+            finish()
+            return
+        }
         store.recordLaunch(app.key)
         open(app.intent)
     }
@@ -409,30 +420,44 @@ class DrawerActivity : Activity() {
     }
 
     private fun appMenu(app: App) {
+        if (picking) { launch(app); return }
         val key = app.key
-        val favourite = isFavourite(this, store, key)
+        val inRow = isFavourite(this, store, key)
+        val onPage = key in store.pageApps
         val options = arrayOf(
-            if (favourite) "Remove from favourites" else "Add to favourites", "App info", "Hide from app list",
+            if (inRow) "Remove from the app row" else "Add to the app row",
+            if (onPage) "Remove from Favourites page" else "Add to Favourites page",
+            "Hide from app list",
+            "App info",
         )
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(app.label)
             .setItems(options) { _, which ->
                 when (which) {
-                    0 -> if (favourite) {
+                    0 -> if (inRow) {
                         removeFavourite(this, store, key)
-                        Toast.makeText(this, "Removed from favourites", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "Removed from the app row", Toast.LENGTH_SHORT).show()
                     } else if (addFavourite(this, store, key)) {
-                        Toast.makeText(this, "Added to favourites", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "Added to the app row", Toast.LENGTH_SHORT).show()
                     } else {
                         Toast.makeText(
-                            this, "Favourites are full ($DOCK_SIZE). Remove one first.", Toast.LENGTH_LONG
+                            this, "The app row is full ($DOCK_SIZE). Remove one first.", Toast.LENGTH_LONG
                         ).show()
                     }
-                    1 -> open(
+                    1 -> if (onPage) {
+                        store.pageApps = store.pageApps - key
+                        Toast.makeText(this, "Removed from Favourites page", Toast.LENGTH_SHORT).show()
+                    } else if (store.pageApps.size >= PAGE_SIZE) {
+                        Toast.makeText(this, "Favourites page is full ($PAGE_SIZE). Remove one first.", Toast.LENGTH_LONG).show()
+                    } else {
+                        store.pageApps = store.pageApps + key
+                        Toast.makeText(this, "Added to Favourites page", Toast.LENGTH_SHORT).show()
+                    }
+                    2 -> setHidden(app, true)
+                    3 -> open(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                             .setData(Uri.parse("package:" + key.substringBefore('/')))
                     )
-                    2 -> setHidden(app, true)
                 }
             }
             .setNegativeButton("Close", null)
@@ -586,14 +611,14 @@ class DrawerActivity : Activity() {
         when (row) {
             is Row.Header -> {}
             is Row.AppRow -> launch(row.app)
-            is Row.SettingRow -> if (row.item.action == Background.PICK_ACTION) {
+            is Row.SettingRow -> if (picking) {} else if (row.item.action == Background.PICK_ACTION) {
                 startActivity(Intent(this, MainActivity::class.java).setAction(Background.PICK_ACTION))
             } else {
                 open(Intent(row.item.action))
             }
-            is Row.ContactRow -> open(Intent(Intent.ACTION_VIEW, row.uri))
+            is Row.ContactRow -> if (!picking) open(Intent(Intent.ACTION_VIEW, row.uri))
             is Row.AllowContacts -> requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), CONTACTS_REQUEST)
-            is Row.WebRow -> {
+            is Row.WebRow -> if (!picking) {
                 val webSearch = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, row.query)
                 if (webSearch.resolveActivity(packageManager) != null) open(webSearch)
                 else open(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(row.query))))
@@ -708,6 +733,8 @@ class DrawerActivity : Activity() {
 class SwipeLayout(context: android.content.Context, private val upward: Boolean) : LinearLayout(context) {
     var onSwipe: (() -> Unit)? = null
     var canSwipe: (Float, Float) -> Boolean = { _, _ -> true }
+    /** A sideways swipe: true when the finger moved to the right. */
+    var onSwipeSideways: ((Boolean) -> Unit)? = null
     /** How long the finger must stay still for [onLongPress]. */
     var holdMillis = 700L
     /** Called after a still, long press, with the screen position. */
@@ -743,6 +770,9 @@ class SwipeLayout(context: android.content.Context, private val upward: Boolean)
                 val dy = if (upward) startY - event.y else event.y - startY
                 if (Math.abs(dx) > wobble || Math.abs(event.y - startY) > wobble) removeCallbacks(longPress)
                 if (allowed && dy > distance && dy > Math.abs(dx)) return fire(event)
+                if (onSwipeSideways != null && Math.abs(dx) > distance && Math.abs(dx) > Math.abs(event.y - startY) * 1.5f) {
+                    return fire(event) { onSwipeSideways?.invoke(dx > 0) }
+                }
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPress)
@@ -751,6 +781,9 @@ class SwipeLayout(context: android.content.Context, private val upward: Boolean)
                 val dy = if (upward) startY - event.y else event.y - startY
                 val quick = event.eventTime - startTime < 350
                 if (allowed && quick && dy > flickDistance && dy > Math.abs(dx)) return fire(event)
+                if (onSwipeSideways != null && quick && Math.abs(dx) > flickDistance && Math.abs(dx) > Math.abs(event.y - startY) * 1.5f) {
+                    return fire(event) { onSwipeSideways?.invoke(dx > 0) }
+                }
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPress)
@@ -767,13 +800,13 @@ class SwipeLayout(context: android.content.Context, private val upward: Boolean)
     }
 
     /** Tells the children the touch is over, then reports the swipe. */
-    private fun fire(event: MotionEvent): Boolean {
+    private fun fire(event: MotionEvent, report: () -> Unit = { onSwipe?.invoke() }): Boolean {
         fired = true
         removeCallbacks(longPress)
         val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
         super.dispatchTouchEvent(cancel)
         cancel.recycle()
-        onSwipe?.invoke()
+        report()
         return true
     }
 }

@@ -10,6 +10,9 @@ import java.time.Instant
 /** How many reminders the home screen shows. The API sends the same number. */
 const val MAX_ON_SCREEN = 7
 
+/** The Favourites page holds 6 rows of 4. */
+const val PAGE_SIZE = 24
+
 data class Reminder(
     val id: Int,
     val text: String,
@@ -65,6 +68,11 @@ class Store(context: Context) {
     var seenIds: Set<Int>?
         get() = prefs.getString("seenIds", null)?.split(",")?.filter { it.isNotBlank() }?.map { it.toInt() }?.toSet()
         set(value) = prefs.edit().putString("seenIds", value?.joinToString(",")).apply()
+
+    /** Apps on the Favourites page (swipe right), in order, as "package/activity". Up to [PAGE_SIZE]. */
+    var pageApps: List<String>
+        get() = (prefs.getString("pageApps", "") ?: "").split("\n").filter { it.isNotBlank() }
+        set(value) = prefs.edit().putString("pageApps", value.distinct().take(PAGE_SIZE).joinToString("\n")).apply()
 
     /** Apps ("package/activity") the family hid from All apps. They are listed under "Hidden apps" instead. */
     var hiddenApps: Set<String>

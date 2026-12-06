@@ -103,6 +103,11 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
 - The card subtitle is the first line of `Detail`. The sheet shows all of it.
 - The dock defaults to one row of 5 (Phone, WhatsApp, Messages, Camera, Photos), skipping any not installed.
   The second row holds the "Add" button and favourites 6 to 9. The family can choose their own from the hidden menu ("Choose dock apps").
+- Favourites page (`FavouritesActivity`): swipe right on the home screen (finger moving right) and it slides in
+  from the left; swipe left or Back to return. Up to 6 rows of 4 (`PAGE_SIZE`, `Store.pageApps`). Dad adds with the
+  dashed "+" (opens All apps in pick mode, `DrawerActivity.PICK`), or "Add to Favourites page" from the hold menu in
+  All apps. Hold and drag to move; hold and let go for "Remove from this page". The dock is called "the app row" in
+  menus so the two do not get mixed up.
 - Hiding apps: hold an app in All apps, "Hide from app list" (`Store.hiddenApps`). Hidden apps leave the grid,
   Most used and search, and sit behind a "Hidden apps (N)" tile at the end of the grid (open one, or "Show in app list").
 - Dock order: hold an app, drag it onto another and let go; it takes that place and the others shift along
