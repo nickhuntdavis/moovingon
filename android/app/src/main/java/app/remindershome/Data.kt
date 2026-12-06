@@ -234,7 +234,13 @@ class Store(context: Context) {
             }).filter { it.first.isDue }.sortedBy { it.first.createdAt }
         val top = mine.filter { it.first.top }.map { it.second }.reversed()
         val bottom = mine.filter { !it.first.top }.map { it.second }
-        val list = top + cached.filter { it.id !in done } + bottom
+        // The family's choice of top always wins: if their reminder is first, his "top" ones go just under it.
+        val theirs = cached.filter { it.id !in done }
+        val familyFirst = theirs.firstOrNull { it.prominence != "critical" }?.takeIf { !it.addedBy.equals("Dad", ignoreCase = true) }
+        val list = if (familyFirst == null) top + theirs + bottom else {
+            val at = theirs.indexOf(familyFirst) + 1
+            theirs.take(at) + top + theirs.drop(at) + bottom
+        }
         // Mission critical ones always come first.
         return (list.filter { it.prominence == "critical" } + list.filter { it.prominence != "critical" }).take(MAX_ON_SCREEN)
     }

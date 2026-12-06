@@ -222,6 +222,20 @@ function positionFor(place, all, now) {
   return nextPosition(all);
 }
 
+// Dad's "Put it at the top". The family's choice of top always wins: if reminder 1 on his screen is one the family
+// added, his goes just under it (reminder 2, still large). Otherwise it becomes reminder 1.
+function dadTopPosition(all, now) {
+  const active = all.filter((r) => r.status === 'active').sort((a, b) => a.position - b.position);
+  if (!active.length) return nextPosition(all);
+  const shown = active.filter((r) => isDue(r, now) && !isCritical(r));
+  const first = shown[0];
+  if (first && first.addedBy !== 'Dad') {
+    const after = shown[1];
+    return after ? (first.position + after.position) / 2 : first.position + 1;
+  }
+  return active[0].position - 1;
+}
+
 exports.handler = async (event) => {
   try {
     for (const name of ['BASEROW_TOKEN', 'BASEROW_TABLE_ID', 'FAMILY_PASSWORD', 'DEVICE_KEY']) {
@@ -272,10 +286,7 @@ exports.handler = async (event) => {
         const twin = all.find((r) => r.status === 'active' && r.addedBy === 'Dad' && r.text === text &&
           Date.parse(r.createdAt) > since);
         if (twin) return json(200, { ok: true, id: twin.id });
-        const active = all.filter((r) => r.status === 'active');
-        const position = body.top && active.length
-          ? Math.min(...active.map((r) => r.position)) - 1
-          : nextPosition(all);
+        const position = body.top ? dadTopPosition(all, new Date()) : nextPosition(all);
         // The day he chose to see it, if any. A bad or missing one just shows it now: the phone keeps retrying
         // until the server takes it, so this must never refuse.
         let showFrom = '';
@@ -399,4 +410,4 @@ exports.handler = async (event) => {
 };
 
 // For tests only.
-exports._test = { agreedCritical, positionFor, phoneFor, cleanShowFrom, isDue, local };
+exports._test = { agreedCritical, positionFor, dadTopPosition, phoneFor, cleanShowFrom, isDue, local };

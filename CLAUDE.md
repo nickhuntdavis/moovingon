@@ -70,6 +70,8 @@ column is ignored). Rows are read in pages of 200.
 - Order sets size on the phone: reminders 1 and 2 are large, each in its own colour (1 the day colour, 2 the colour of
   the day three days on, `bigColour`), 3 and 4 medium, 5 to 7 small. Both large ones show their photo.
 - The phone fetches on every resume (unlock, Home button) and every 60 seconds while visible. There is no push or background job.
+- The family's top always wins: Dad's "Put it at the top" goes just under reminder 1 when the family added reminder 1
+  (`dadTopPosition` in `api.js`; `Store.visible` does the same while his is still on its way). Otherwise his becomes reminder 1.
 - Dad's add panel asks "When do you want to see it?": Now, Tomorrow or "Pick a day…" (`NewReminder.showFrom`). One for a
   later day waits off his screen until that day, private ones included (`Store.visible`).
 - Private reminders: Dad's add panel has "Only for me" (`Store.privateReminders`). Those never leave the phone (not
