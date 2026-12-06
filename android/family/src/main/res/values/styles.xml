@@ -1,12 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="FamilyTheme" parent="android:Theme.Material.Light.NoActionBar">
+    <!-- Dark, like Dad's launcher. Dialogs pick up the dark theme too. -->
+    <style name="FamilyTheme" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
-        <item name="android:colorAccent">@color/go</item>
-        <item name="android:colorPrimary">@color/go</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="android:colorAccent">@color/amber</item>
+        <item name="android:colorPrimary">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:alertDialogTheme">@style/FamilyDialog</item>
     </style>
-    <color name="bg">#FFF6F4EF</color>
-    <color name="go">#FF1F6F4A</color>
+    <style name="FamilyDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/amber</item>
+        <item name="android:colorBackground">@color/surface</item>
+    </style>
+    <color name="bg">#FF0D0E11</color>
+    <color name="surface">#FF17191E</color>
+    <color name="amber">#FFF6C445</color>
 </resources>

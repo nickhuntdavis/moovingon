@@ -34,14 +34,19 @@ import java.util.concurrent.Executors
  */
 class MainActivity : Activity() {
     companion object {
-        private const val INK = 0xFF1F2933.toInt()
-        private const val SOFT = 0xFF62707D.toInt()
-        private const val LINE = 0xFFDFE3E8.toInt()
-        private const val CARD = Color.WHITE
-        private const val BIG = 0xFFFFE08A.toInt()
-        private const val QUIET = 0xFFECEEF0.toInt()
-        private const val GO = 0xFF1F6F4A.toInt()
-        private const val STOP = 0xFFA33A2B.toInt()
+        // The launcher's palette, so both apps look like one family.
+        private const val BG = 0xFF0D0E11.toInt()
+        private const val INK = 0xFFF3F4F6.toInt()        // main text
+        private const val BODY = 0xFFC9CDD4.toInt()       // detail text
+        private const val SOFT = 0xFF8C93A0.toInt()       // muted text
+        private const val LINE = 0xFF262930.toInt()
+        private const val CARD = 0xFF17191E.toInt()       // surface
+        private const val TILE = 0xFF22252C.toInt()       // photo placeholder, fields
+        private const val AMBER = 0xFFF6C445.toInt()      // reminder 1, main buttons
+        private const val AMBER_INK = 0xFF1A1405.toInt()
+        private const val AMBER_SUB = 0xFF4A3B08.toInt()
+        private const val GO = 0xFF34D399.toInt()         // done, success
+        private const val STOP = 0xFFF87171.toInt()
         private const val PICK_NEW_PHOTO = 1
         private const val PICK_PHOTO_FOR = 2
         private const val HISTORY_SHOWN = 30
@@ -77,10 +82,13 @@ class MainActivity : Activity() {
 
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(40))
+            setPadding(dp(20), dp(24), dp(20), dp(40))
         }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(text("Dad's reminders", 26f, INK, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+        val titles = vertical()
+        titles.addView(eyebrow("Family"))
+        titles.addView(text("Dad's reminders", 28f, INK, bold = true).apply { letterSpacing = -0.01f })
+        top.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(link("Refresh") { load() })
         top.addView(link("Settings") { showConnect(!connectBox.isShown) })
         column.addView(top)
@@ -106,6 +114,8 @@ class MainActivity : Activity() {
 
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
+            setBackgroundColor(BG)
+            overScrollMode = View.OVER_SCROLL_NEVER
             addView(column)
         })
         showConnect(!settings.isConnected)
@@ -131,22 +141,29 @@ class MainActivity : Activity() {
 
     private fun vertical() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
+    private val medium = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = value
         textSize = size
         setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
+        if (bold) typeface = medium
     }
 
-    private fun heading(value: String) = text(value, 19f, INK, bold = true).apply { setPadding(0, dp(26), 0, dp(4)) }
+    /** Small amber capitals above a section, as in the launcher's panels. */
+    private fun eyebrow(value: String) = text(value.uppercase(Locale.UK), 12f, AMBER, bold = true).apply {
+        letterSpacing = 0.12f
+    }
 
-    private fun rounded(fill: Int, stroke: Int? = null, radius: Int = 14) = GradientDrawable().apply {
+    private fun heading(value: String) = text(value, 20f, INK, bold = true).apply { setPadding(0, dp(28), 0, dp(6)) }
+
+    private fun rounded(fill: Int, stroke: Int? = null, radius: Int = 20) = GradientDrawable().apply {
         setColor(fill)
         cornerRadius = dp(radius).toFloat()
         if (stroke != null) setStroke(dp(1), stroke)
     }
 
-    private fun link(label: String, action: () -> Unit) = text(label, 15f, GO, bold = true).apply {
+    private fun link(label: String, action: () -> Unit) = text(label, 15f, AMBER, bold = true).apply {
         setPadding(dp(12), dp(10), dp(4), dp(10))
         setOnClickListener { action() }
     }
@@ -156,8 +173,8 @@ class MainActivity : Activity() {
         textSize = 16f
         typeface = Typeface.DEFAULT_BOLD
         gravity = Gravity.CENTER
-        setTextColor(if (primary) Color.WHITE else INK)
-        background = if (primary) rounded(GO) else rounded(CARD, LINE)
+        setTextColor(if (primary) AMBER_INK else INK)
+        background = if (primary) rounded(AMBER, null, 18) else rounded(TILE, null, 18)
         setPadding(dp(16), dp(14), dp(16), dp(14))
         setOnClickListener { action() }
     }
@@ -168,8 +185,9 @@ class MainActivity : Activity() {
             inputType = type
             textSize = 17f
             setTextColor(INK)
-            background = rounded(CARD, LINE, 10)
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setHintTextColor(SOFT)
+            background = rounded(TILE, null, 14)
+            setPadding(dp(14), dp(13), dp(14), dp(13))
         }
 
     private fun gap(view: View, top: Int) = LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(top) }
@@ -199,11 +217,12 @@ class MainActivity : Activity() {
 
     private fun buildConnect(): LinearLayout {
         val box = vertical().apply {
-            background = rounded(CARD, LINE)
-            setPadding(dp(16), dp(14), dp(16), dp(16))
+            background = rounded(CARD, LINE, 24)
+            setPadding(dp(18), dp(16), dp(18), dp(18))
         }
         val lp = gap(box, 14)
-        box.addView(text("Connect", 19f, INK, bold = true))
+        box.addView(eyebrow("Settings"))
+        box.addView(text("Connect", 22f, INK, bold = true).apply { setPadding(0, dp(6), 0, 0) })
         box.addView(text("Use the same details as the family web page.", 14f, SOFT).apply { setPadding(0, dp(4), 0, 0) })
         val site = field("Website address, e.g. my-site.netlify.app", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         val name = field("Your name (shown to Dad as who added it)", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS)
@@ -242,10 +261,11 @@ class MainActivity : Activity() {
 
     private fun buildAddForm(): LinearLayout {
         val box = vertical().apply {
-            background = rounded(CARD, LINE)
-            setPadding(dp(16), dp(14), dp(16), dp(16))
+            background = rounded(CARD, LINE, 24)
+            setPadding(dp(18), dp(16), dp(18), dp(18))
         }
-        box.addView(text("Add a reminder", 19f, INK, bold = true))
+        box.addView(eyebrow("New reminder"))
+        box.addView(text("What should Dad see?", 22f, INK, bold = true).apply { setPadding(0, dp(6), 0, 0) })
         newText = field("What should he see? e.g. Take your tablets")
         box.addView(newText, gap(box, 12))
         newDetail = field("More detail (optional). The first line shows on his card.",
@@ -254,7 +274,7 @@ class MainActivity : Activity() {
         box.addView(newDetail, gap(box, 10))
         newPreview = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = rounded(QUIET, null, 12)
+            background = rounded(TILE, null, 16)
             clipToOutline = true
             visibility = View.GONE
         }
@@ -385,25 +405,36 @@ class MainActivity : Activity() {
 
     private fun cardGap() = LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(10) }
 
-    private fun card(item: Item, label: String, fill: Int, meta: String, onTap: () -> Unit): View {
+    /** A reminder card styled like the launcher's: amber for reminder 1, dark for 2 to 7, outlined when not on screen. */
+    private fun card(item: Item, label: String, style: String, meta: String, onTap: () -> Unit): View {
+        val big = style == "big"
+        val title = if (big) AMBER_INK else if (style == "quiet") BODY else INK
+        val sub = if (big) AMBER_SUB else SOFT
         val box = vertical().apply {
-            background = rounded(fill, LINE)
-            setPadding(dp(14), dp(12), dp(14), dp(14))
+            background = when (style) {
+                "big" -> rounded(AMBER, null, 24)
+                "quiet" -> rounded(Color.TRANSPARENT, LINE, 18)
+                else -> rounded(CARD, LINE, 20)
+            }
+            setPadding(dp(16), dp(14), dp(16), dp(16))
             setOnClickListener { onTap() }
         }
-        if (label.isNotEmpty()) box.addView(text(label.uppercase(Locale.UK), 12f, SOFT, bold = true).apply { letterSpacing = 0.04f })
+        if (label.isNotEmpty()) box.addView(text(label.uppercase(Locale.UK), 11f, if (big) AMBER_SUB else AMBER, bold = true)
+            .apply { letterSpacing = 0.12f })
         if (item.image.isNotEmpty()) {
             val photo = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = rounded(QUIET, null, 10)
+                background = rounded(TILE, null, 16)
                 clipToOutline = true
             }
             Photos.show(item.image, photo)
-            box.addView(photo, LinearLayout.LayoutParams(-1, dp(150)).also { it.topMargin = dp(8) })
+            box.addView(photo, LinearLayout.LayoutParams(-1, dp(150)).also { it.topMargin = dp(10) })
         }
-        box.addView(text(item.text, 19f, INK, bold = true).apply { setPadding(0, dp(6), 0, 0) })
-        if (item.detail.isNotEmpty()) box.addView(text(item.detail, 15f, INK).apply { setPadding(0, dp(4), 0, 0) })
-        box.addView(text(meta, 13f, SOFT).apply { setPadding(0, dp(6), 0, 0) })
+        box.addView(text(item.text, if (big) 22f else 18f, title, bold = true).apply { setPadding(0, dp(8), 0, 0) })
+        if (item.detail.isNotEmpty()) box.addView(text(item.detail, 15f, if (big) AMBER_SUB else BODY).apply {
+            setPadding(0, dp(4), 0, 0); setLineSpacing(0f, 1.2f)
+        })
+        box.addView(text(meta, 13f, sub).apply { setPadding(0, dp(8), 0, 0) })
         return box
     }
 
@@ -412,21 +443,21 @@ class MainActivity : Activity() {
     private fun activeCard(item: Item, index: Int, active: List<Item>): View {
         val onScreenNow = index < maxOnScreen
         val label = if (onScreenNow) "${index + 1} · ${sizeName(index)}" else "Waiting"
-        val fill = when {
-            !onScreenNow -> QUIET
-            index == 0 -> BIG
-            else -> CARD
+        val style = when {
+            !onScreenNow -> "quiet"
+            index == 0 -> "big"
+            else -> "normal"
         }
         val meta = "Added" + (if (item.addedBy.isNotEmpty()) " by ${item.addedBy}" else "") +
             (if (item.createdAt.isNotEmpty()) " on ${whenText(item.createdAt)}" else "")
-        return card(item, label, fill, meta) { actions(item, index, active) }
+        return card(item, label, style, meta) { actions(item, index, active) }
     }
 
     private fun historyCard(item: Item): View {
         val what = if (item.status == "done") "Dad marked this done" else "Taken off by the family"
         val meta = what + (if (item.completedAt.isNotEmpty()) " on ${whenText(item.completedAt)}" else "") +
             (if (item.addedBy.isNotEmpty()) ". Added by ${item.addedBy}" else "")
-        return card(item, "", QUIET, meta) {
+        return card(item, if (item.status == "done") "Done" else "Taken off", "quiet", meta) {
             AlertDialog.Builder(this)
                 .setTitle(item.text)
                 .setItems(arrayOf("Put back on the list")) { _, _ ->
