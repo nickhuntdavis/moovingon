@@ -40,8 +40,8 @@ and it has not been done since. Dad finishing one sets its `Completed at` and ad
 - `netlify.toml` redirects `/api/*` to the function. The Baserow token only exists on the server.
 - Netlify env vars: `BASEROW_TOKEN`, `BASEROW_TABLE_ID`, `FAMILY_PASSWORD`, `DEVICE_KEY`, optional `BASEROW_URL`, `TIME_ZONE`, and
   `FAMILY_PHONES` (`Name=+country number, Name=...`: WhatsApp numbers matched to `Added by`). Never put real
-  numbers in the repo: it is public. The phone gets `phone` (digits) with each reminder and shows "Message Nick on
-  WhatsApp" in the panel, which opens a chat with "About my reminder: ..." typed in. No number, or added by Dad: no button.
+  numbers in the repo: it is public. The phone gets `phone` (digits) with each reminder and shows a small round WhatsApp icon next to
+  "REMINDER" in the panel, which opens a chat with "About my reminder: ..." typed in. No number, or added by Dad: no button.
 
 ## Behaviour that must not regress
 
@@ -54,6 +54,8 @@ and it has not been done since. Dad finishing one sets its `Completed at` and ad
 - Only the first 7 active reminders (by `Position`) reach the phone (`MAX_ON_SCREEN` in `api.js` and `Data.kt`). The rest wait in a queue.
 - Order sets size on the phone: reminder 1 is large (amber), 2 to 4 medium, 5 to 7 small.
 - The phone fetches on every resume (unlock, Home button) and every 60 seconds while visible. There is no push or background job.
+- Private reminders: Dad's add panel has "Only for me" (`Store.privateReminders`). Those never leave the phone (not
+  sent, not in Baserow), show "Only you can see this" in the panel, and are lost if the app is uninstalled.
 - Offline: the phone shows the last list. Completions and Dad's own new reminders (`Store.pendingAdds`, shown at once
   with negative ids) are stored on the phone and sent later. The list is only replaced after all of them have reached
   the server, so a finished reminder never reappears and a new one never vanishes.

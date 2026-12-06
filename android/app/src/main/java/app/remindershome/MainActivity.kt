@@ -729,6 +729,7 @@ class MainActivity : Activity() {
             null
         }
         if (time != null) parts.add(time)
+        if (reminder.onlyMe) parts.add("Only you can see this")
         return parts.joinToString(" · ")
     }
 
@@ -764,13 +765,21 @@ class MainActivity : Activity() {
             photoParams.bottomMargin = dp(18)
             words.addView(photoView(reminder.image, 20f), photoParams)
         }
-        words.addView(TextView(this).apply {
+        val labelRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        labelRow.addView(TextView(this).apply {
             text = "REMINDER"
             textSize = 12f
             typeface = medium
             letterSpacing = 0.12f
             setTextColor(AMBER)
-        })
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (reminder.phone.isNotBlank() && !reminder.onlyMe && !reminder.addedBy.equals("Dad", ignoreCase = true)) {
+            labelRow.addView(whatsappButton(reminder), LinearLayout.LayoutParams(dp(36), dp(36)))
+        }
+        words.addView(labelRow)
         words.addView(TextView(this).apply {
             text = reminder.text
             textSize = 28f
@@ -796,13 +805,6 @@ class MainActivity : Activity() {
                 setTextColor(MUTED)
                 setPadding(0, dp(10), 0, 0)
             })
-        }
-        if (reminder.phone.isNotBlank() && !reminder.addedBy.equals("Dad", ignoreCase = true)) {
-            val whatsappParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-            whatsappParams.topMargin = dp(16)
-            words.addView(whatsappButton(reminder), whatsappParams)
         }
         val share = if (reminder.image.isNotBlank()) 0.6f else 0.42f
         val maxWordsHeight = (resources.displayMetrics.heightPixels * share).toInt()
@@ -860,7 +862,11 @@ class MainActivity : Activity() {
         hold.onHeld = {
             dialog.setCancelable(false)
             // One of his own that has not reached the server yet: just drop it from the queue.
-            if (reminder.id < 0) store.removePendingAdd(reminder.createdAt) else store.addPending(reminder.id)
+            when {
+                reminder.onlyMe -> store.removePrivate(reminder.createdAt)
+                reminder.id < 0 -> store.removePendingAdd(reminder.createdAt)
+                else -> store.addPending(reminder.id)
+            }
             sync()
             showThanks(dialog, panel, reminder)
         }
@@ -873,28 +879,16 @@ class MainActivity : Activity() {
         showAsSheet(dialog, panel)
     }
 
-    /** "Message Nick on WhatsApp": opens a chat with whoever added it, with the reminder already typed in. */
-    private fun whatsappButton(reminder: Reminder): View {
+    /** A small round WhatsApp icon: opens a chat with whoever added it, with the reminder already typed in. */
+    private fun whatsappButton(reminder: Reminder): View = ImageView(this).apply {
+        setImageResource(R.drawable.ic_whatsapp)
+        imageTintList = ColorStateList.valueOf(WHATSAPP)
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x2225D366) }
+        setPadding(dp(8), dp(8), dp(8), dp(8))
         val who = reminder.addedBy.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = rounded(WHATSAPP, null, 26f)
-            setPadding(dp(14), 0, dp(20), 0)
-            minimumHeight = dp(52)
-            isClickable = true
-            setOnClickListener { openWhatsApp(reminder) }
-        }
-        row.addView(ImageView(this).apply { setImageResource(R.drawable.ic_whatsapp) },
-            LinearLayout.LayoutParams(dp(28), dp(28)))
-        row.addView(TextView(this).apply {
-            text = if (who.isEmpty()) "Message on WhatsApp" else "Message $who on WhatsApp"
-            textSize = 16f
-            typeface = medium
-            setTextColor(Color.WHITE)
-            setPadding(dp(10), 0, 0, 0)
-        })
-        return row
+        contentDescription = if (who.isEmpty()) "Message on WhatsApp" else "Message $who on WhatsApp"
+        isClickable = true
+        setOnClickListener { openWhatsApp(reminder) }
     }
 
     private fun openWhatsApp(reminder: Reminder) {
@@ -1078,17 +1072,53 @@ class MainActivity : Activity() {
         }
         panel.addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        // "Only for me": kept on this phone only, so the family never sees it.
+        var onlyMe = false
+        val tickBox = ImageView(this).apply {
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        fun showTick() {
+            tickBox.setImageDrawable(if (onlyMe) getDrawable(R.drawable.ic_check) else null)
+            tickBox.background = if (onlyMe) rounded(AMBER, null, 7f) else rounded(Color.TRANSPARENT, MUTED, 7f)
+        }
+        showTick()
+        val privateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(14), 0, 0)
+            isClickable = true
+            setOnClickListener { onlyMe = !onlyMe; showTick() }
+        }
+        privateRow.addView(tickBox, LinearLayout.LayoutParams(dp(26), dp(26)))
+        val privateWords = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        privateWords.addView(TextView(this).apply {
+            text = "Only for me"
+            textSize = 16f
+            typeface = medium
+            setTextColor(TEXT)
+        })
+        privateWords.addView(TextView(this).apply {
+            text = "The family will not see it"
+            textSize = 13f
+            setTextColor(MUTED)
+        })
+        privateRow.addView(privateWords)
+        panel.addView(privateRow)
+
         fun add(top: Boolean) {
             val text = words.text.toString().trim()
             if (text.isEmpty()) {
                 title.text = "Write something first"
                 return
             }
-            store.addPendingAdd(text, top)
+            if (onlyMe) store.addPrivate(text, top) else store.addPendingAdd(text, top)
             dialog.dismiss()
             render(force = true)
-            sync()
-            Toast.makeText(this, "Added: $text", Toast.LENGTH_LONG).show()
+            if (!onlyMe) sync()
+            Toast.makeText(this, if (onlyMe) "Added, just for you: $text" else "Added: $text", Toast.LENGTH_LONG).show()
         }
         fun bigButton(label: String, fill: Int, ink: Int, action: () -> Unit) = TextView(this).apply {
             text = label

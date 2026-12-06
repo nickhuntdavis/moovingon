@@ -23,6 +23,8 @@ data class Reminder(
     val image: String = "",
     /** WhatsApp number (digits only) of whoever added it, or "" if the family has not given one. */
     val phone: String = "",
+    /** One of Dad's private reminders: kept on this phone only, never sent, so the family never sees it. */
+    val onlyMe: Boolean = false,
 )
 
 /** A reminder Dad typed himself, waiting to be sent. [top]: he chose to put it at the top of the list. */
@@ -159,6 +161,34 @@ class Store(context: Context) {
             prefs.edit().putString("pendingAdds", array.toString()).apply()
         }
 
+    /**
+     * Dad's private reminders ("Only for me"). They live on this phone only and are never sent to the server,
+     * so nobody else can see them, not even in Baserow. They are lost if the app is uninstalled.
+     */
+    var privateReminders: List<NewReminder>
+        get() {
+            val array = JSONArray(prefs.getString("private", "[]") ?: "[]")
+            return (0 until array.length()).map {
+                val o = array.getJSONObject(it)
+                NewReminder(o.getString("text"), o.optBoolean("top"), o.getString("createdAt"))
+            }
+        }
+        set(value) {
+            val array = JSONArray()
+            value.forEach { array.put(JSONObject().put("text", it.text).put("top", it.top).put("createdAt", it.createdAt)) }
+            prefs.edit().putString("private", array.toString()).apply()
+        }
+
+    @Synchronized
+    fun addPrivate(text: String, top: Boolean) {
+        privateReminders = privateReminders + NewReminder(text, top, Instant.now().toString())
+    }
+
+    @Synchronized
+    fun removePrivate(createdAt: String) {
+        privateReminders = privateReminders.filter { it.createdAt != createdAt }
+    }
+
     @Synchronized
     fun addPendingAdd(text: String, top: Boolean) {
         pendingAdds = pendingAdds + NewReminder(text, top, Instant.now().toString())
@@ -175,11 +205,14 @@ class Store(context: Context) {
      */
     fun visible(): List<Reminder> {
         val done = pending.keys
-        val mine = pendingAdds.mapIndexed { i, n ->
-            Reminder(-(i + 1), n.text, "", "normal", "Dad", n.createdAt)
-        }
-        val (top, bottom) = mine.partition { r -> pendingAdds.first { it.createdAt == r.createdAt }.top }
-        return (top.reversed() + cached.filter { it.id !in done } + bottom).take(MAX_ON_SCREEN)
+        // His own: ones on their way to the server, and private ones that never leave the phone.
+        val mine = (pendingAdds.mapIndexed { i, n -> n to Reminder(-(i + 1), n.text, "", "normal", "Dad", n.createdAt) } +
+            privateReminders.mapIndexed { i, n ->
+                n to Reminder(-(1000 + i), n.text, "", "normal", "Dad", n.createdAt, onlyMe = true)
+            }).sortedBy { it.first.createdAt }
+        val top = mine.filter { it.first.top }.map { it.second }.reversed()
+        val bottom = mine.filter { !it.first.top }.map { it.second }
+        return (top + cached.filter { it.id !in done } + bottom).take(MAX_ON_SCREEN)
     }
 }
 
