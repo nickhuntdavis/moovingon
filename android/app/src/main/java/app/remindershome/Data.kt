@@ -26,6 +26,8 @@ data class Reminder(
     val phone: String = "",
     /** One of Dad's private reminders: kept on this phone only, never sent, so the family never sees it. */
     val onlyMe: Boolean = false,
+    /** The day the family chose for it to first show ("YYYY-MM-DD"), or "" if it showed straight away. */
+    val showFrom: String = "",
 )
 
 /** A reminder Dad typed himself, waiting to be sent. [top]: he chose to put it at the top of the list. */
@@ -58,7 +60,7 @@ class Store(context: Context) {
                     JSONObject().put("id", it.id).put("text", it.text)
                         .put("detail", it.detail).put("prominence", it.prominence)
                         .put("addedBy", it.addedBy).put("createdAt", it.createdAt)
-                        .put("image", it.image).put("phone", it.phone)
+                        .put("image", it.image).put("phone", it.phone).put("showFrom", it.showFrom)
                 )
             }
             prefs.edit().putString("cache", array.toString()).apply()
@@ -234,6 +236,7 @@ fun parseReminders(json: String): List<Reminder> {
         Reminder(
             o.getInt("id"), o.optString("text"), o.optString("detail"), o.optString("prominence", "normal"),
             o.optString("addedBy"), o.optString("createdAt"), o.optString("image"), o.optString("phone"),
+            showFrom = o.optString("showFrom"),
         )
     }
 }

@@ -30,7 +30,7 @@ A home screen for Dad's Android phone that shows up to 7 reminders set by the fa
 | `FAMILY_PASSWORD` | a password to share with the family |
 | `DEVICE_KEY` | a different long password, typed once into Dad's phone |
 | `BASEROW_URL` | only if Baserow is self-hosted |
-| `FAMILY_PHONES` | optional: WhatsApp numbers so Dad can message whoever added a reminder, as `Name=+44 7700 900000, Name=...` (names as typed in "Your name") |
+| `FAMILY_PHONES` | optional: WhatsApp numbers so Dad can message whoever added a reminder, as `Name=+44 7700 900000, Name=...` (names as typed in "Your name"; give a nickname its own entry too, e.g. `Mum=+44 7700 900001, Babes=+44 7700 900001`) |
 | `TIME_ZONE` | optional: when a reminder's "Show from" day starts, default `Europe/London` |
 
 3. Deploy, open the site, sign in with the family password and add a reminder.

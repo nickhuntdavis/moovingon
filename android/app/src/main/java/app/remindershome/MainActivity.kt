@@ -578,6 +578,7 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener { openReminder(reminder) }
         }
+        wear(card, reminder, 26f, onColour = true)
         card.addView(TextView(this).apply {
             text = "●  MISSION CRITICAL"
             textSize = 13f
@@ -666,6 +667,7 @@ class MainActivity : Activity() {
     private fun animateNew(card: View, first: Boolean, delay: Long) {
         val radius = dpf(if (first) 24f else 20f)
         val shine = Shine(radius, if (first) TEXT else dayColour(today()), dpf(if (first) 4f else 3f))
+        val worn = card.foreground  // an old reminder's cracks come back once the show is over
         card.foreground = shine
         card.alpha = 0f
         card.translationY = dpf(if (first) 60f else 30f)
@@ -702,7 +704,7 @@ class MainActivity : Activity() {
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
-                    card.foreground = null
+                    card.foreground = worn
                     card.scaleX = 1f; card.scaleY = 1f
                 }
             })
@@ -745,8 +747,9 @@ class MainActivity : Activity() {
 
     private fun buildCard(reminder: Reminder, size: String, isNew: Boolean = false): View {
         val card = buildCardRow(reminder, size, isNew)
+        val radius = when (size) { "quiet" -> 16f; "normal" -> 20f; else -> 24f }
         // Only the two large reminders show their photo on the home screen. The others show it when opened.
-        if (reminder.image.isBlank() || !size.startsWith("big")) return card
+        if (reminder.image.isBlank() || !size.startsWith("big")) return card.also { wear(it, reminder, radius, size.startsWith("big")) }
         val big = true
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -762,7 +765,27 @@ class MainActivity : Activity() {
         card.background = null
         card.setPadding(dp(10), dp(if (big) 14 else 12), dp(6), dp(if (big) 16 else 14))
         column.addView(card)
+        wear(column, reminder, radius, onColour = true)
         return column
+    }
+
+    /**
+     * Ageing: a reminder left on his screen cracks a little more every day (see [Wear]), so old ones look
+     * worn out. Counted from the day it first showed: the day it was added, or the day the family chose.
+     */
+    private fun wear(card: View, reminder: Reminder, radiusDp: Float, onColour: Boolean) {
+        val days = daysOnScreen(reminder)
+        if (days <= 0) return
+        card.foreground = Wear(days, (reminder.createdAt + reminder.text).hashCode(), dpf(radiusDp),
+            resources.displayMetrics.density, onColour)
+    }
+
+    private fun daysOnScreen(reminder: Reminder): Int {
+        val zone = ZoneId.systemDefault()
+        val added = try { Instant.parse(reminder.createdAt).atZone(zone).toLocalDate() } catch (e: Exception) { return 0 }
+        val chosen = try { LocalDate.parse(reminder.showFrom) } catch (e: Exception) { null }
+        val start = if (chosen != null && chosen.isAfter(added)) chosen else added
+        return java.time.temporal.ChronoUnit.DAYS.between(start, LocalDate.now(zone)).toInt().coerceIn(0, Wear.MAX_DAYS)
     }
 
     /** [isNew]: reminder 1 is new to Dad, so it turns white with a NEW badge until he opens it. */

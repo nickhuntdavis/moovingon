@@ -257,8 +257,8 @@ exports.handler = async (event) => {
         return json(200, {
           reminders: active
             .slice(0, MAX_ON_SCREEN)
-            .map(({ id, text, detail, image, prominence, addedBy, createdAt }) => ({
-              id, text, detail, image, prominence, addedBy, createdAt, phone: phoneFor(addedBy),
+            .map(({ id, text, detail, image, prominence, addedBy, createdAt, showFrom }) => ({
+              id, text, detail, image, prominence, addedBy, createdAt, showFrom, phone: phoneFor(addedBy),
             })),
         });
       }

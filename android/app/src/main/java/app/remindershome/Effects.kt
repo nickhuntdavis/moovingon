@@ -567,3 +567,98 @@ class Shine(private val radius: Float, private val ringColour: Int, private val 
     @Deprecated("Deprecated in Java")
     override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
+
+/**
+ * How worn a reminder card looks after [days] on Dad's screen: one more crack each day, grubby from day 4, chipped
+ * corners from day 6, fully worn at [MAX_DAYS]. [seed] keeps a reminder's cracks the same from day to day, so each
+ * day adds one and the old ones stay put. [onColour]: the card is brightly coloured (reminders 1 and 2, mission
+ * critical), so its cracks are dark with a light edge; on the dark cards they are black with a lighter edge.
+ * Drawn over the card, as its foreground.
+ */
+class Wear(
+    days: Int, private val seed: Int, private val radius: Float, private val density: Float, private val onColour: Boolean,
+) : Drawable() {
+    companion object { const val MAX_DAYS = 10 }
+
+    private val days = days.coerceIn(0, MAX_DAYS)
+    private val shade = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+        color = if (onColour) 0x990D0E11.toInt() else 0xF2000000.toInt(); strokeWidth = 2.2f * density
+    }
+    private val glint = Paint(shade).apply {
+        color = if (onColour) 0x80FFFFFF.toInt() else 0x61FFFFFF; strokeWidth = 1f * density
+    }
+    private val chip = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF0D0E11.toInt() }
+    private val grime = Paint().apply { color = Color.BLACK }
+    private val clip = Path()
+    private val cracks = Path()
+    private val chips = Path()
+    private var built = android.graphics.Rect()
+
+    val isWorn: Boolean get() = days > 0
+
+    /** Works out the cracks for this card's size: each starts at an edge and zigzags inwards, some with a branch. */
+    private fun build(w: Float, h: Float) {
+        cracks.reset(); chips.reset()
+        for (k in 0 until days) {
+            val random = Random(seed * 977 + k * 131)
+            val edge = random.nextInt(4)
+            val along = 0.1f + random.nextFloat() * 0.8f
+            var x = when (edge) { 1 -> w; 3 -> 0f; else -> along * w }
+            var y = when (edge) { 0 -> 0f; 2 -> h; else -> along * h }
+            var a = when (edge) { 0 -> PI / 2; 1 -> PI; 2 -> -PI / 2; else -> 0.0 } + (random.nextDouble() - 0.5) * 1.6
+            cracks.moveTo(x, y)
+            val steps = 4 + random.nextInt(3)
+            for (i in 0 until steps) {
+                a += (random.nextDouble() - 0.5) * 1.0
+                val step = (10f + random.nextFloat() * 14f) * density
+                x += (cos(a) * step).toFloat(); y += (sin(a) * step).toFloat()
+                cracks.lineTo(x, y)
+                if (i == 1 && random.nextFloat() < 0.35f + days * 0.05f) {
+                    val b = a + if (random.nextBoolean()) 0.9 else -0.9
+                    cracks.rLineTo((cos(b) * 12 * density).toFloat(), (sin(b) * 12 * density).toFloat())
+                    cracks.moveTo(x, y)
+                }
+            }
+        }
+        // Chipped corners: little pieces missing, showing the screen behind.
+        val corners = listOf(floatArrayOf(0f, 0f, 1f, 1f), floatArrayOf(w, 0f, -1f, 1f), floatArrayOf(w, h, -1f, -1f), floatArrayOf(0f, h, 1f, -1f))
+        for (c in 0 until (days - 5).coerceIn(0, 4)) {
+            val (cx, cy, sx, sy) = corners[Math.floorMod(seed + c * 3, 4)].toList()
+            val size = (radius * 0.9f + c * 3 * density)
+            chips.moveTo(cx, cy + sy * (size + 10 * density))
+            chips.lineTo(cx + sx * (size + 4 * density), cy)
+            chips.lineTo(cx + sx * (size * 0.55f), cy + sy * (size * 0.45f))
+            chips.lineTo(cx + sx * (size * 0.3f), cy + sy * (size * 0.8f))
+            chips.close()
+        }
+    }
+
+    override fun draw(canvas: Canvas) {
+        if (days == 0) return
+        val b = bounds
+        if (b != built) { build(b.width().toFloat(), b.height().toFloat()); built = android.graphics.Rect(b) }
+        clip.reset()
+        clip.addRoundRect(RectF(b), radius, radius, Path.Direction.CW)
+        canvas.save()
+        canvas.clipPath(clip)
+        canvas.translate(b.left.toFloat(), b.top.toFloat())
+        if (days >= 4) {
+            grime.alpha = ((days - 3) * 9).coerceAtMost(70)
+            canvas.drawRect(0f, 0f, b.width().toFloat(), b.height().toFloat(), grime)
+        }
+        canvas.drawPath(chips, chip)
+        canvas.drawPath(chips, glint)
+        canvas.drawPath(cracks, shade)
+        canvas.save()
+        canvas.translate(0.6f * density, 0.9f * density)
+        canvas.drawPath(cracks, glint)
+        canvas.restore()
+        canvas.restore()
+    }
+
+    override fun setAlpha(alpha: Int) {}
+    override fun setColorFilter(colorFilter: ColorFilter?) {}
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+}
