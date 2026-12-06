@@ -81,7 +81,10 @@ class DrawerActivity : Activity() {
     private lateinit var allLabel: View
     private lateinit var recentBox: LinearLayout
     private lateinit var recentRow: LinearLayout
+    /** Every app on the phone, and the ones shown (not hidden). */
+    private var allApps: List<App> = emptyList()
     private var apps: List<App> = emptyList()
+    private val hidden: List<App> get() = allApps.filter { it.key in store.hiddenApps }
     private var rows: List<Row> = emptyList()
     private val main = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
@@ -191,8 +194,13 @@ class DrawerActivity : Activity() {
             clipToPadding = false
             setPadding(0, 0, 0, dp(24))
             adapter = gridAdapter
-            setOnItemClickListener { _, _, position, _ -> launch(apps[position]) }
-            setOnItemLongClickListener { _, _, position, _ -> appMenu(apps[position]); true }
+            setOnItemClickListener { _, _, position, _ ->
+                if (position < apps.size) launch(apps[position]) else hiddenAppsMenu()
+            }
+            setOnItemLongClickListener { _, _, position, _ ->
+                if (position < apps.size) appMenu(apps[position]) else hiddenAppsMenu()
+                true
+            }
         }
         // Swipe down closes All apps whenever the visible list is at its top, even mid-search.
         // Starting above the list (handle, search box, recently used) always closes it.
@@ -318,8 +326,8 @@ class DrawerActivity : Activity() {
                 .sortedBy { it.label.lowercase() }
             main.post {
                 if (isFinishing || isDestroyed) return@post
-                apps = list
-                gridAdapter.notifyDataSetChanged()
+                allApps = list
+                refreshApps()
                 showRecent()
                 runSearch(search.text.toString().trim())
             }
@@ -364,10 +372,48 @@ class DrawerActivity : Activity() {
         recentBox.visibility = if (top.isEmpty() || searching) View.GONE else View.VISIBLE
     }
 
+    /** Shows every app except hidden ones, and redraws the grid and Most used. */
+    private fun refreshApps() {
+        val hiddenKeys = store.hiddenApps
+        apps = allApps.filter { it.key !in hiddenKeys }
+        gridAdapter.notifyDataSetChanged()
+        showRecent()
+    }
+
+    private fun setHidden(app: App, hide: Boolean) {
+        store.hiddenApps = if (hide) store.hiddenApps + app.key else store.hiddenApps - app.key
+        refreshApps()
+        runSearch(search.text.toString().trim())
+        Toast.makeText(this, if (hide) "Hidden. Find it under Hidden apps at the end of the list."
+            else "Back in the app list", Toast.LENGTH_LONG).show()
+    }
+
+    /** The "Hidden apps" tile at the end of the list: open one, or put it back in the list. */
+    private fun hiddenAppsMenu() {
+        val list = hidden
+        if (list.isEmpty()) return
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Hidden apps")
+            .setItems(list.map { it.label }.toTypedArray()) { _, which ->
+                val app = list[which]
+                AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle(app.label)
+                    .setItems(arrayOf("Open", "Show in app list")) { _, choice ->
+                        if (choice == 0) launch(app) else setHidden(app, false)
+                    }
+                    .setNegativeButton("Close", null)
+                    .show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun appMenu(app: App) {
         val key = app.key
         val favourite = isFavourite(this, store, key)
-        val options = arrayOf(if (favourite) "Remove from favourites" else "Add to favourites", "App info")
+        val options = arrayOf(
+            if (favourite) "Remove from favourites" else "Add to favourites", "App info", "Hide from app list",
+        )
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
             .setTitle(app.label)
             .setItems(options) { _, which ->
@@ -386,6 +432,7 @@ class DrawerActivity : Activity() {
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                             .setData(Uri.parse("package:" + key.substringBefore('/')))
                     )
+                    2 -> setHidden(app, true)
                 }
             }
             .setNegativeButton("Close", null)
@@ -393,8 +440,10 @@ class DrawerActivity : Activity() {
     }
 
     private val gridAdapter = object : BaseAdapter() {
-        override fun getCount() = apps.size
-        override fun getItem(position: Int) = apps[position]
+        // One more place at the end for "Hidden apps", when any are hidden.
+        override fun getCount() = apps.size + if (allApps.size > apps.size) 1 else 0
+        override fun getItem(position: Int): Any = if (position < apps.size) apps[position] else "hidden"
+        override fun getViewTypeCount() = 1
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
             val cell = (convertView as? LinearLayout) ?: LinearLayout(this@DrawerActivity).apply {
@@ -411,8 +460,18 @@ class DrawerActivity : Activity() {
                     setPadding(0, dp(6), 0, 0)
                 })
             }
+            val iconView = cell.getChildAt(0) as ImageView
+            if (position >= apps.size) {
+                iconView.setImageResource(R.drawable.ic_hidden)
+                iconView.background = rounded(D_TILE, 16)
+                iconView.setPadding(dp(13), dp(13), dp(13), dp(13))
+                (cell.getChildAt(1) as TextView).text = "Hidden apps (${allApps.size - apps.size})"
+                return cell
+            }
             val app = apps[position]
-            (cell.getChildAt(0) as ImageView).setImageDrawable(app.icon)
+            iconView.background = null
+            iconView.setPadding(0, 0, 0, 0)
+            iconView.setImageDrawable(app.icon)
             (cell.getChildAt(1) as TextView).text = app.label
             return cell
         }

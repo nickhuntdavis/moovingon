@@ -66,6 +66,11 @@ class Store(context: Context) {
         get() = prefs.getString("seenIds", null)?.split(",")?.filter { it.isNotBlank() }?.map { it.toInt() }?.toSet()
         set(value) = prefs.edit().putString("seenIds", value?.joinToString(",")).apply()
 
+    /** Apps ("package/activity") the family hid from All apps. They are listed under "Hidden apps" instead. */
+    var hiddenApps: Set<String>
+        get() = (prefs.getString("hiddenApps", "") ?: "").split("\n").filter { it.isNotBlank() }.toSet()
+        set(value) = prefs.edit().putString("hiddenApps", value.joinToString("\n")).apply()
+
     /** Dock apps chosen by the family, as "package/activity". Empty means the default set. */
     var dockApps: List<String>
         get() = (prefs.getString("dockApps", "") ?: "").split("\n").filter { it.isNotBlank() }
