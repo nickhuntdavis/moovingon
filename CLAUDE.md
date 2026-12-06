@@ -41,8 +41,8 @@ Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `
 - The API only completes a reminder whose status is `active`, so a late retry cannot undo a family "Put back".
 - Back does nothing on the home screen. Holding any empty part of the home screen (the date and clock count as
   empty; reminders, the search bar and the dock do not) opens the Settings panel. There is no hidden clock hold any more.
-- Home screen order, most important first (Nick's call): the clock (largest text on screen), the day of the week,
-  the date with the part of the day (morning, afternoon, evening, night), reminder 1, reminders 2 to 4,
+- Home screen order, most important first (Nick's call): the clock (largest text on screen, on the left), then to
+  its right the day of the week, the date and the part of the day (morning, afternoon, evening, night), then reminder 1, reminders 2 to 4,
   reminders 5 to 7, the search bar, then the app row at the very bottom (search stays above the apps).
 - The app works as a plain launcher before it is connected: no setup screen blocks it. The site address and
   device key are entered later from the Settings panel (Connect reminders). Nothing secret is compiled into the APK.
@@ -91,6 +91,8 @@ cp app/build/outputs/apk/release/app-release.apk ../web/reminders-home.apk
   launches fade (half weight after 3 days). Stored on the phone only. It also orders app search results. Search order is fixed: apps, then a hand-made list
   of settings shortcuts (Android has no public settings search), then contacts (asks for READ_CONTACTS the
   first time), then "Search Google". Enter opens the first result.
+- The day of the week always has the same colour (`dayColour` in `MainActivity`): Monday blue, Tuesday green,
+  Wednesday yellow, Thursday pink, Friday orange, Saturday red, Sunday violet. Nick chose all but Thursday.
 - Reminder photos: shown as a banner only on reminder 1 (the large card) and large in the panel. The phone
   keeps a copy of each in its cache folder (`Images`), so they show offline.
 - Background photo: Dad picks one of his own photos (hold an empty part of the home screen, search

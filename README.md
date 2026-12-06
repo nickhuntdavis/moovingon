@@ -45,7 +45,8 @@ A home screen for Dad's Android phone that shows up to 7 reminders set by the fa
 - To mark something done, Dad taps the reminder. A panel slides up with the full detail, **Not yet, keep it**, and a green button he must press and hold for 3 seconds. Letting go early cancels.
 - Up to 7 reminders show. Order sets size: number 1 is large, 2 to 4 medium, 5 to 7 small. Extra ones wait in a queue and appear when a slot frees up.
 - **Settings panel on the phone:** hold any empty part of the home screen, including the date and clock (background photo, favourite apps, all apps, refresh reminders, connect reminders, default home app, phone settings).
-- The clock is the largest text on the screen, then the day of the week, then the date with "morning", "afternoon", "evening" or "night" beside it.
+- The clock is the largest text on the screen, on the left. To its right: the day of the week, the date, and "morning", "afternoon", "evening" or "night".
+- Each day has its own colour, every week: Monday blue, Tuesday green, Wednesday yellow, Thursday pink, Friday orange, Saturday red, Sunday violet.
 - The first line of a reminder's extra detail shows on the card. The rest shows when he taps it.
 - **All apps:** swipe up anywhere on the home screen, or tap the search bar. Swipe down from the top to go back home. The 4 apps he has used most lately are shown first.
 - **Search** finds apps first, then phone settings, then contacts (it asks permission the first time), then offers a Google search. Enter opens the top result.

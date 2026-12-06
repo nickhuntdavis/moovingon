@@ -65,6 +65,7 @@ class MainActivity : Activity() {
     private lateinit var scroll: ScrollView
     private lateinit var header: View
     private lateinit var partOfDay: TextView
+    private lateinit var dayName: TextView
     private lateinit var searchBar: View
     private lateinit var backgroundPhoto: ImageView
     private lateinit var backgroundShade: View
@@ -269,54 +270,69 @@ class MainActivity : Activity() {
     // ---------- Header: date and big clock ----------
 
     /**
-     * Time, day and date, in that order of importance. The clock is the biggest thing on the screen, then the day
-     * of the week, then the date with "morning", "afternoon", "evening" or "night" beside it.
+     * Time, day and date. The clock is the biggest thing on the screen, on the left. To its right: the day of the
+     * week in its own colour (the same colour every week), the date, and "morning", "afternoon", "evening" or "night".
      */
     private fun buildHeader(): View {
         val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), 0, dp(4), 0)
         }
         box.addView(TextClock(this).apply {
             format12Hour = "h:mm"
             format24Hour = "HH:mm"
-            textSize = 72f
+            textSize = 68f
             letterSpacing = -0.03f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             includeFontPadding = false
+            maxLines = 1
             setTextColor(Color.WHITE)
         })
-        box.addView(TextClock(this).apply {
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        // Long names ("Wednesday") shrink to fit beside the clock rather than wrap.
+        fun fit(view: TextView, max: Int) {
+            view.maxLines = 1
+            view.setAutoSizeTextTypeUniformWithConfiguration(14, max, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+        }
+        dayName = TextClock(this).apply {
             format12Hour = "EEEE"
             format24Hour = "EEEE"
-            textSize = 34f
-            letterSpacing = -0.01f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             includeFontPadding = false
-            setTextColor(Color.WHITE)
-            setPadding(0, dp(10), 0, 0)
-        })
-        val dateRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(6), 0, 0)
+            fit(this, 28)
         }
-        dateRow.addView(TextClock(this).apply {
+        words.addView(dayName, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(34)))
+        words.addView(TextClock(this).apply {
             format12Hour = "d MMMM"
             format24Hour = "d MMMM"
-            textSize = 22f
             typeface = medium
             setTextColor(DATE)
-        })
+            fit(this, 18)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(25)))
         partOfDay = TextView(this).apply {
-            textSize = 22f
             typeface = medium
             setTextColor(AMBER)
+            fit(this, 18)
         }
-        dateRow.addView(partOfDay)
-        box.addView(dateRow)
+        words.addView(partOfDay, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(25)))
+        val wordsParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        wordsParams.leftMargin = dp(16)
+        box.addView(words, wordsParams)
         updatePartOfDay()
         return box
     }
+
+    /** Each day of the week always has the same colour, so the colour itself says what day it is. */
+    private fun dayColour(day: Int): Int = when (day) {
+        java.util.Calendar.MONDAY -> 0xFF60A5FA     // blue
+        java.util.Calendar.TUESDAY -> 0xFF4ADE80    // green
+        java.util.Calendar.WEDNESDAY -> 0xFFFACC15  // yellow
+        java.util.Calendar.THURSDAY -> 0xFFF472B6   // pink
+        java.util.Calendar.FRIDAY -> 0xFFFB923C     // orange
+        java.util.Calendar.SATURDAY -> 0xFFF87171   // red
+        else -> 0xFFA78BFA                          // Sunday: violet
+    }.toInt()
 
     private fun updatePartOfDay() {
         val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
@@ -326,7 +342,8 @@ class MainActivity : Activity() {
             in 17..20 -> "evening"
             else -> "night"
         }
-        partOfDay.text = " · $part"
+        partOfDay.text = part
+        dayName.setTextColor(dayColour(java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)))
     }
 
     // ---------- Settings panel (hold an empty part of the home screen) ----------
