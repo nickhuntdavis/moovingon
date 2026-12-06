@@ -275,7 +275,8 @@ class MainActivity : Activity() {
     private fun buildHeader(): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            // Baseline alignment: the bottom of the date sits on the same line as the bottom of the time.
+            isBaselineAligned = true
             setPadding(dp(4), 0, dp(4), 0)
         }
         box.addView(TextClock(this).apply {
@@ -309,6 +310,7 @@ class MainActivity : Activity() {
             setTextColor(DATE)
             fit(this, 18)
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)).also { it.topMargin = dp(2) })
+        words.baselineAlignedChildIndex = 1  // the date line
         val wordsParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         wordsParams.leftMargin = dp(16)
         box.addView(words, wordsParams)
