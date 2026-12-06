@@ -20,7 +20,8 @@ on purpose. Do not restore it.
 
 Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `Image` (a photo's web address), `Prominence`
 (`big` / `normal` / `quiet`, no longer used: order now sets size), `Position`, `Status` (`active` / `done` / `removed`), `Added by`,
-`Created at`, `Completed at`.
+`Created at`, `Completed at`. Baserow's CSV import may guess other types (it made `Completed at` a date
+column), so the API clears a value with `null`, never `''`.
 
 ## How the pieces talk
 

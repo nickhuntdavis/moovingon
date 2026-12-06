@@ -196,7 +196,7 @@ exports.handler = async (event) => {
           Status: 'active',
           'Added by': String(body.addedBy || '').trim(),
           'Created at': new Date().toISOString(),
-          'Completed at': '',
+          'Completed at': null, // null, not '': Baserow may have made this a date column
         });
         return json(200, { reminder: fromRow(row) });
       }
@@ -217,7 +217,7 @@ exports.handler = async (event) => {
           patch['Status'] = body.status;
           if (body.status === 'active') {
             // Putting a reminder back: it joins the end of the list.
-            patch['Completed at'] = '';
+            patch['Completed at'] = null;
             if (body.position === undefined) {
               patch['Position'] = String(nextPosition(await listAll()));
             }
