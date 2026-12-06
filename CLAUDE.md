@@ -38,9 +38,12 @@ Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `
 - Offline: the phone shows the last list. Completions are stored on the phone and sent later. The list is
   only replaced after every stored completion has reached the server, so a finished reminder never reappears.
 - The API only completes a reminder whose status is `active`, so a late retry cannot undo a family "Put back".
-- Back does nothing on the home screen. The family menu is hidden behind a 5-second hold on the date and clock.
+- Back does nothing on the home screen. Holding any empty part of the home screen (the date and clock count as
+  empty; reminders, the search bar and the dock do not) opens the Settings panel. There is no hidden clock hold any more.
+- The day of the week is the largest text on screen, then the date with the part of the day (morning, afternoon,
+  evening, night), then the time. Knowing the day matters most to Dad: keep it the most prominent thing.
 - The app works as a plain launcher before it is connected: no setup screen blocks it. The site address and
-  device key are entered later from the family menu (Connection setup). Nothing secret is compiled into the APK.
+  device key are entered later from the Settings panel (Connect reminders). Nothing secret is compiled into the APK.
 
 ## Build and test
 
@@ -89,7 +92,7 @@ cp app/build/outputs/apk/release/app-release.apk ../web/reminders-home.apk
 - Reminder photos: shown as a banner on big and normal cards (not quiet ones) and large in the panel. The phone
   keeps a copy of each in its cache folder (`Images`), so they show offline.
 - Background photo: Dad picks one of his own photos (hold an empty part of the home screen, search
-  "Background photo", or the family menu). It is stored on the phone only (`Background`), with a dark shade over it.
+  "Background photo", or the Settings panel). It is stored on the phone only (`Background`), with a dark shade over it.
 - The phone uses the system sans-serif font. The canvas uses Inter and Space Grotesk, which are not bundled.
 - Setup and the app list use a light theme (`FamilyTheme`). They are for the family, not Dad.
 - Do not spend time on accessibility audits (WCAG, contrast, aria) unless Nick asks.

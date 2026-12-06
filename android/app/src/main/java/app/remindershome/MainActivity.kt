@@ -44,6 +44,7 @@ private const val LINE = 0xFF262930.toInt()
 private const val HANDLE = 0xFF3A3E48.toInt()
 private const val TEXT = 0xFFF3F4F6.toInt()
 private const val BODY = 0xFFC9CDD4.toInt()
+private const val DATE = 0xFFE4E7EB.toInt()
 private const val MUTED = 0xFF8C93A0.toInt()
 private const val QUIET = 0xFFA9AFBA.toInt()
 private const val CHEVRON = 0xFF5B616D.toInt()
@@ -53,7 +54,6 @@ private const val AMBER_SUB = 0xFF4A3B08.toInt()
 private const val GREEN = 0xFF34D399.toInt()
 
 private const val REFRESH_MILLIS = 60_000L
-private const val SECRET_HOLD_MILLIS = 5_000L
 private const val STALE_MILLIS = 15 * 60_000L
 private const val PICK_BACKGROUND = 11
 
@@ -64,6 +64,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var scroll: ScrollView
     private lateinit var header: View
+    private lateinit var partOfDay: TextView
     private lateinit var searchBar: View
     private lateinit var backgroundPhoto: ImageView
     private lateinit var backgroundShade: View
@@ -78,6 +79,7 @@ class MainActivity : Activity() {
 
     private val tick = object : Runnable {
         override fun run() {
+            updatePartOfDay()
             sync()
             handler.postDelayed(this, REFRESH_MILLIS)
         }
@@ -95,7 +97,7 @@ class MainActivity : Activity() {
             onSwipe = { openDrawer(focusSearch = false) }
             setPadding(dp(20), dp(26), dp(20), dp(14))
             fitsSystemWindows = true
-            onLongPress = { x, y -> if (isEmptySpace(x, y)) backgroundMenu() }
+            onLongPress = { x, y -> if (isEmptySpace(x, y)) settingsPanel() }
         }
 
         header = buildHeader()
@@ -195,26 +197,13 @@ class MainActivity : Activity() {
         }
     }
 
-    /** True when the point is not on the clock, a reminder, the search bar or the dock. */
+    /** True when the point is not on a reminder, the search bar or the dock (the clock counts as empty). */
     private fun isEmptySpace(rawX: Float, rawY: Float): Boolean {
         if (sheet?.isShowing == true) return false
-        val busy = mutableListOf(header, searchBar, dock)
+        val busy = mutableListOf(searchBar, dock)
         for (i in 0 until list.childCount) busy.add(list.getChildAt(i))
         val rect = android.graphics.Rect()
         return busy.none { it.isShown && it.getGlobalVisibleRect(rect) && rect.contains(rawX.toInt(), rawY.toInt()) }
-    }
-
-    private fun backgroundMenu() {
-        val has = Background.exists(this)
-        val options = if (has) arrayOf("Choose a different photo", "Remove the photo") else arrayOf("Choose a photo")
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-            .setTitle("Background photo")
-            .setItems(options) { _, which ->
-                if (which == 0) pickBackground()
-                else { Background.remove(this); showBackground() }
-            }
-            .setNegativeButton("Close", null)
-            .show()
     }
 
     private fun pickBackground() {
@@ -279,61 +268,190 @@ class MainActivity : Activity() {
 
     // ---------- Header: date and big clock ----------
 
+    /**
+     * Day, date and time. The day of the week is the biggest thing on the screen: knowing what day it is
+     * helps Dad most. "Morning", "afternoon", "evening" or "night" sits beside the date.
+     */
     private fun buildHeader(): View {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), 0, dp(4), 0)
         }
         box.addView(TextClock(this).apply {
-            format12Hour = "EEEE d MMMM"
-            format24Hour = "EEEE d MMMM"
-            isAllCaps = true
-            letterSpacing = 0.14f
-            textSize = 12f
-            typeface = medium
-            setTextColor(MUTED)
+            format12Hour = "EEEE"
+            format24Hour = "EEEE"
+            textSize = 44f
+            letterSpacing = -0.02f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            includeFontPadding = false
+            setTextColor(Color.WHITE)
         })
+        val dateRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        dateRow.addView(TextClock(this).apply {
+            format12Hour = "d MMMM"
+            format24Hour = "d MMMM"
+            textSize = 24f
+            typeface = medium
+            setTextColor(DATE)
+        })
+        partOfDay = TextView(this).apply {
+            textSize = 24f
+            typeface = medium
+            setTextColor(AMBER)
+        }
+        dateRow.addView(partOfDay)
+        box.addView(dateRow)
         box.addView(TextClock(this).apply {
-            format12Hour = "h:mm"
+            format12Hour = "h:mm a"
             format24Hour = "HH:mm"
-            textSize = 64f
-            letterSpacing = -0.03f
+            textSize = 40f
+            letterSpacing = -0.02f
             typeface = regular
             includeFontPadding = false
-            setTextColor(TEXT)
-            setPadding(0, dp(4), 0, 0)
+            setTextColor(BODY)
+            setPadding(0, dp(10), 0, 0)
         })
-        // Hidden door for the family: hold the date or time for 5 seconds.
-        val open = Runnable { showFamilyMenu() }
-        box.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> handler.postDelayed(open, SECRET_HOLD_MILLIS)
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> handler.removeCallbacks(open)
-            }
-            true
-        }
+        updatePartOfDay()
         return box
     }
 
-    private fun showFamilyMenu() {
-        val options = arrayOf(
-            "All apps", "Choose dock apps", "Background photo", "Refresh now", "Connection setup", "Choose home app", "Phone settings",
-        )
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
-            .setTitle("Family menu")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> startActivity(Intent(this, AppsActivity::class.java))
-                    1 -> startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.PICK_DOCK, true))
-                    2 -> backgroundMenu()
-                    3 -> sync(announce = true)
-                    4 -> startActivity(Intent(this, SetupActivity::class.java))
-                    5 -> open(Intent(Settings.ACTION_HOME_SETTINGS))
-                    6 -> open(Intent(Settings.ACTION_SETTINGS))
-                }
+    private fun updatePartOfDay() {
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        val part = when (hour) {
+            in 5..11 -> "morning"
+            in 12..16 -> "afternoon"
+            in 17..20 -> "evening"
+            else -> "night"
+        }
+        partOfDay.text = " · $part"
+    }
+
+    // ---------- Settings panel (hold an empty part of the home screen) ----------
+
+    /** Shows [panel] as a dark panel sliding up from the bottom of the screen. */
+    private fun showAsSheet(dialog: Dialog, panel: View) {
+        dialog.setContentView(panel)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.BOTTOM)
+            setWindowAnimations(android.R.style.Animation_InputMethod)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            setDimAmount(0.66f)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                attributes = attributes.also { it.blurBehindRadius = dp(6) }
             }
-            .setNegativeButton("Close", null)
-            .show()
+        }
+        dialog.show()
+    }
+
+    private fun settingsPanel() {
+        if (sheet?.isShowing == true) return
+        val dialog = Dialog(this)
+        dialog.setCanceledOnTouchOutside(true)
+
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = sheetBackground()
+            setPadding(dp(24), dp(10), dp(24), dp(24))
+        }
+        val handleBar = View(this).apply { background = rounded(HANDLE, null, 2f) }
+        val handleParams = LinearLayout.LayoutParams(dp(40), dp(4))
+        handleParams.gravity = Gravity.CENTER_HORIZONTAL
+        handleParams.bottomMargin = dp(20)
+        panel.addView(handleBar, handleParams)
+        panel.addView(TextView(this).apply {
+            text = "SETTINGS"
+            textSize = 12f
+            typeface = medium
+            letterSpacing = 0.12f
+            setTextColor(AMBER)
+        })
+        panel.addView(TextView(this).apply {
+            text = "Home screen"
+            textSize = 26f
+            typeface = medium
+            setTextColor(TEXT)
+            setPadding(0, dp(8), 0, dp(6))
+        })
+
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun row(title: String, sub: String?, action: () -> Unit) {
+            val line = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(14), dp(4), dp(14))
+                isClickable = true
+                setOnClickListener { dialog.dismiss(); action() }
+            }
+            val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            words.addView(TextView(this).apply {
+                text = title; textSize = 16f; typeface = medium; setTextColor(TEXT)
+            })
+            if (!sub.isNullOrEmpty()) words.addView(TextView(this).apply {
+                text = sub; textSize = 13f; setTextColor(MUTED); setPadding(0, dp(2), 0, 0)
+            })
+            line.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            line.addView(chevron(CHEVRON), LinearLayout.LayoutParams(dp(18), dp(18)))
+            rows.addView(line)
+            rows.addView(View(this).apply { setBackgroundColor(LINE) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+        }
+
+        val hasPhoto = Background.exists(this)
+        row("Background photo", if (hasPhoto) "Choose a different photo" else "Choose one of your photos") {
+            pickBackground()
+        }
+        if (hasPhoto) row("Remove background photo", null) { Background.remove(this); showBackground() }
+        row("Favourite apps", "Choose the apps at the bottom of the screen") {
+            startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.PICK_DOCK, true))
+        }
+        row("All apps", null) { openDrawer(focusSearch = false) }
+        if (store.isConfigured) {
+            val last = store.lastSync
+            val updated = if (last == 0L) "Not updated yet" else "Last updated " +
+                java.text.SimpleDateFormat("EEE 'at' HH:mm", Locale.UK).format(java.util.Date(last))
+            row("Refresh reminders", updated) { sync(announce = true) }
+        }
+        row(
+            if (store.isConfigured) "Reminders connection" else "Connect reminders",
+            "For the family: website address and key",
+        ) { startActivity(Intent(this, SetupActivity::class.java)) }
+        row("Default home app", null) { open(Intent(Settings.ACTION_HOME_SETTINGS)) }
+        row("Phone settings", null) { open(Intent(Settings.ACTION_SETTINGS)) }
+
+        // A long list scrolls, so Close stays on screen.
+        val maxRowsHeight = (resources.displayMetrics.heightPixels * 0.6f).toInt()
+        val rowsScroll = object : ScrollView(this) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxRowsHeight, MeasureSpec.AT_MOST))
+            }
+        }
+        rowsScroll.isVerticalScrollBarEnabled = false
+        rowsScroll.addView(rows)
+        panel.addView(rowsScroll)
+
+        val close = TextView(this).apply {
+            text = "Close"
+            textSize = 16f
+            typeface = medium
+            gravity = Gravity.CENTER
+            setTextColor(BG)
+            background = rounded(TEXT, null, 18f)
+            isClickable = true
+            setOnClickListener { dialog.dismiss() }
+        }
+        val closeParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52))
+        closeParams.topMargin = dp(16)
+        panel.addView(close, closeParams)
+
+        dialog.setOnDismissListener { if (sheet === dialog) sheet = null }
+        sheet = dialog
+        showAsSheet(dialog, panel)
     }
 
     // ---------- Reminder cards ----------
@@ -355,8 +473,8 @@ class MainActivity : Activity() {
                 })
                 if (!store.isConfigured) {
                     list.addView(TextView(this).apply {
-                        text = "Reminders are not connected yet. To connect, hold the clock for 5 seconds " +
-                            "and choose Connection setup."
+                        text = "Reminders are not connected yet. To connect, hold an empty part of the screen " +
+                            "and choose Connect reminders."
                         textSize = 13f
                         setLineSpacing(0f, 1.3f)
                         setTextColor(CHEVRON)
@@ -617,25 +735,12 @@ class MainActivity : Activity() {
             showThanks(dialog, panel, reminder)
         }
 
-        dialog.setContentView(panel)
-        dialog.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            setGravity(Gravity.BOTTOM)
-            setWindowAnimations(android.R.style.Animation_InputMethod)
-            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            setDimAmount(0.66f)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                attributes = attributes.also { it.blurBehindRadius = dp(6) }
-            }
-        }
         dialog.setOnDismissListener {
             if (sheet === dialog) sheet = null
             render()
         }
         sheet = dialog
-        dialog.show()
+        showAsSheet(dialog, panel)
     }
 
     private fun showThanks(dialog: Dialog, panel: LinearLayout, reminder: Reminder) {

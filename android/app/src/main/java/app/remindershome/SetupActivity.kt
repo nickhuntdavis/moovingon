@@ -85,7 +85,7 @@ class SetupActivity : Activity() {
             text = "Finished"
             setOnClickListener { finish() }
         })
-        column.addView(label("To come back here later: hold the date at the top of the home screen for 5 seconds.", 14f))
+        column.addView(label("To come back here later: hold an empty part of the home screen and choose Reminders connection.", 14f))
 
         setContentView(
             ScrollView(this).apply { addView(column) },

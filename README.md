@@ -35,7 +35,7 @@ A home screen for Dad's Android phone that shows up to 4 reminders set by the fa
 
 1. On the phone, open `https://YOUR-SITE.netlify.app/reminders-home.apk` in Chrome and install it (allow "install unknown apps" for Chrome when asked).
 2. Press Home and pick **Reminders Home** as the home app (Always). It works as a normal home screen straight away.
-3. To connect the reminders: hold the clock for 5 seconds, choose **Connection setup**, enter the site address and the device key, press **Save and test**, and check it says "Connected".
+3. To connect the reminders: hold an empty part of the home screen, choose **Connect reminders**, enter the site address and the device key, press **Save and test**, and check it says "Connected".
 4. In Settings, Apps, Reminders Home, Battery: choose "Unrestricted".
 
 ## How it behaves
@@ -44,7 +44,8 @@ A home screen for Dad's Android phone that shows up to 4 reminders set by the fa
 - With no signal it shows the last list it received. Completions are kept on the phone and sent when the connection returns.
 - To mark something done, Dad taps the reminder. A panel slides up with the full detail, **Not yet, keep it**, and a green button he must press and hold for 3 seconds. Letting go early cancels.
 - Only 4 reminders show. Extra ones wait in a queue and appear when a slot frees up.
-- **Family menu on the phone:** hold the date or clock at the top of the home screen for 5 seconds (all apps, choose dock apps, refresh, connection setup, choose home app, phone settings).
+- **Settings panel on the phone:** hold any empty part of the home screen, including the date and clock (background photo, favourite apps, all apps, refresh reminders, connect reminders, default home app, phone settings).
+- The day of the week is the largest text on the screen, with the date and "morning", "afternoon", "evening" or "night" under it.
 - The first line of a reminder's extra detail shows on the card. The rest shows when he taps it.
 - **All apps:** swipe up anywhere on the home screen, or tap the search bar. Swipe down from the top to go back home. The 4 apps he has used most lately are shown first.
 - **Search** finds apps first, then phone settings, then contacts (it asks permission the first time), then offers a Google search. Enter opens the top result.
