@@ -61,6 +61,7 @@ class MainActivity : Activity() {
     private lateinit var list: LinearLayout
     private lateinit var dock: GridLayout
     private lateinit var status: TextView
+    private lateinit var scroll: ScrollView
     private val handler = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
     private var sheet: Dialog? = null
@@ -84,8 +85,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
 
-        val root = LinearLayout(this).apply {
+        val root = SwipeLayout(this, upward = true).apply {
             orientation = LinearLayout.VERTICAL
+            onSwipe = { openDrawer(focusSearch = false) }
             setBackgroundColor(BG)
             setPadding(dp(20), dp(26), dp(20), dp(14))
             fitsSystemWindows = true
@@ -94,7 +96,7 @@ class MainActivity : Activity() {
         root.addView(buildHeader())
 
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply {
+        scroll = ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(list)
@@ -102,6 +104,8 @@ class MainActivity : Activity() {
         val scrollParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
         scrollParams.topMargin = dp(22)
         root.addView(scroll, scrollParams)
+        // Swipe up opens all apps, unless the reminders are scrolled and can still scroll down.
+        root.canSwipe = { sheet?.isShowing != true && !scroll.canScrollVertically(1) }
 
         status = TextView(this).apply {
             textSize = 11f
@@ -111,6 +115,35 @@ class MainActivity : Activity() {
             setPadding(0, dp(6), 0, dp(6))
         }
         root.addView(status)
+
+        // Handle and search bar: a hint that all apps are one swipe up.
+        val handleBar = View(this).apply { background = rounded(HANDLE, null, 2f) }
+        val handleParams = LinearLayout.LayoutParams(dp(36), dp(4))
+        handleParams.gravity = Gravity.CENTER_HORIZONTAL
+        handleParams.topMargin = dp(8)
+        handleParams.bottomMargin = dp(10)
+        root.addView(handleBar, handleParams)
+
+        val searchBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(SURFACE, LINE, 24f)
+            setPadding(dp(18), 0, dp(18), 0)
+            isClickable = true
+            setOnClickListener { openDrawer(focusSearch = true) }
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_search)
+                imageTintList = ColorStateList.valueOf(MUTED)
+            }, LinearLayout.LayoutParams(dp(18), dp(18)))
+            addView(TextView(context).apply {
+                text = "Search apps, contacts and the web"
+                textSize = 15f
+                setTextColor(MUTED)
+                maxLines = 1
+                setPadding(dp(10), 0, 0, 0)
+            })
+        }
+        root.addView(searchBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
 
         dock = GridLayout(this).apply {
             columnCount = 5
@@ -580,6 +613,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER_HORIZONTAL
                 isClickable = true
                 setOnClickListener { open(Intent(app.intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                setOnLongClickListener { favouriteMenu(app); true }
             }
             cell.addView(ImageView(this).apply {
                 if (app.icon != null) setImageDrawable(app.icon)
@@ -602,6 +636,26 @@ class MainActivity : Activity() {
             params.setMargins(dp(2), 0, dp(2), if (index < 5) dp(14) else 0)
             dock.addView(cell, params)
         }
+    }
+
+    private fun favouriteMenu(app: DockApp) {
+        val key = app.key ?: return
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(app.label)
+            .setItems(arrayOf("Remove from favourites", "Add other apps")) { _, which ->
+                when (which) {
+                    0 -> { removeFavourite(this, store, key); buildDock() }
+                    1 -> openDrawer(focusSearch = false)
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun openDrawer(focusSearch: Boolean) {
+        if (isFinishing) return
+        startActivity(Intent(this, DrawerActivity::class.java).putExtra(DrawerActivity.FOCUS_SEARCH, focusSearch))
+        overridePendingTransition(R.anim.slide_up, 0)
     }
 
     private fun open(intent: Intent) {

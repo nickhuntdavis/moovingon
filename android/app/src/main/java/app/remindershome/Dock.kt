@@ -8,7 +8,7 @@ import android.provider.AlarmClock
 import android.provider.MediaStore
 
 /** One app in the dock at the bottom of the home screen. */
-class DockApp(val label: String, val intent: Intent, val icon: Drawable?)
+class DockApp(val label: String, val intent: Intent, val icon: Drawable?, val key: String?)
 
 const val DOCK_SIZE = 10
 
@@ -23,7 +23,9 @@ fun dockApps(context: Context, store: Store): List<DockApp> {
         if (intent == null) return null
         val info = pm.resolveActivity(intent, 0) ?: return null
         val icon = try { info.loadIcon(pm) } catch (e: Exception) { null }
-        return DockApp(label, intent, icon)
+        // The key is the app's own launcher entry, so it matches the all-apps list.
+        val key = pm.getLaunchIntentForPackage(info.activityInfo.packageName)?.component?.flattenToString()
+        return DockApp(label, intent, icon, key)
     }
 
     val chosen = store.dockApps
@@ -36,7 +38,7 @@ fun dockApps(context: Context, store: Store): List<DockApp> {
             } catch (e: Exception) {
                 return@mapNotNull null
             }
-            make(label, intent)
+            make(label, intent)?.let { DockApp(it.label, it.intent, it.icon, flat) }
         }.take(DOCK_SIZE)
     }
 
@@ -66,3 +68,34 @@ fun dockApps(context: Context, store: Store): List<DockApp> {
             ?: category(Intent.CATEGORY_APP_MUSIC)),
     ).take(DOCK_SIZE)
 }
+
+// ---------- Favourites (the dock) ----------
+
+/** The dock's apps as "package/activity" keys, turning the default set into a stored list if needed. */
+private fun currentKeys(context: Context, store: Store): MutableList<String> {
+    if (store.dockApps.isNotEmpty()) return store.dockApps.filter { it != NO_FAVOURITES }.toMutableList()
+    return dockApps(context, store).mapNotNull { it.key }.distinct().toMutableList()
+}
+
+fun isFavourite(context: Context, store: Store, key: String): Boolean =
+    key in currentKeys(context, store)
+
+/** Adds an app to the end of the dock. Returns false when the dock is already full. */
+fun addFavourite(context: Context, store: Store, key: String): Boolean {
+    val keys = currentKeys(context, store)
+    if (key in keys) return true
+    if (keys.size >= DOCK_SIZE) return false
+    keys.add(key)
+    store.dockApps = keys
+    return true
+}
+
+fun removeFavourite(context: Context, store: Store, key: String) {
+    val keys = currentKeys(context, store)
+    keys.remove(key)
+    // An empty stored list means "use the default set", so store a marker instead of nothing.
+    store.dockApps = keys.ifEmpty { listOf(NO_FAVOURITES) }
+}
+
+/** Stored when the family removes every favourite, so the default set does not come back. */
+const val NO_FAVOURITES = "none/none"

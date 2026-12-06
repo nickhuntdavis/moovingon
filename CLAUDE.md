@@ -73,6 +73,13 @@ cp app/build/outputs/apk/release/app-release.apk ../web/reminders-home.apk
 - The card subtitle is the first line of `Detail`. The sheet shows all of it.
 - The dock uses a default set (Phone, WhatsApp, Messages, Camera, Photos, Contacts, Clock, Maps, Weather,
   Music), skipping any not installed. The family can choose their own from the hidden menu ("Choose dock apps").
+- Favourites (the dock) can also be changed by holding an app: in the dock ("Remove from favourites") or in
+  All apps ("Add to favourites"). The first change turns the default set into a stored list (`Store.dockApps`);
+  `NO_FAVOURITES` marks a deliberately empty dock.
+- Swipe up anywhere on the home screen (or tap the search bar) opens All apps (`DrawerActivity`): a 4-column
+  grid with a search box. Swipe down at the top closes it. Search order is fixed: apps, then a hand-made list
+  of settings shortcuts (Android has no public settings search), then contacts (asks for READ_CONTACTS the
+  first time), then "Search Google". Enter opens the first result.
 - The phone uses the system sans-serif font. The canvas uses Inter and Space Grotesk, which are not bundled.
 - Setup and the app list use a light theme (`FamilyTheme`). They are for the family, not Dad.
 - Do not spend time on accessibility audits (WCAG, contrast, aria) unless Nick asks.
