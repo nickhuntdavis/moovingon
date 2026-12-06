@@ -97,12 +97,12 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
   by hand. Change the canvas first, then the code, so the two stay in step.
 - Current design: dark (graphite `#0D0E11`, reminder 1 in the colour of the day (`dayColour`), amber `#F6C445` for buttons, green `#34D399` for done),
   large clock, reminder cards with no button (tap opens a bottom sheet with the full detail, who added it
-  and when, "Not yet, keep it" and the hold-to-confirm control), and a dock of two rows of 5: up to 9 favourite
-  apps plus Dad's "Add" button (a dashed amber "+"), always the first place of the second row once reminders are
-  connected. It opens a panel: "What do you want to remember?", then "Put it at the top" or "Put it at the bottom".
+  and when, "Not yet, keep it" and the hold-to-confirm control), and a dock ("the app row") of one row of 7: Dad's "Add" button (a dashed amber "+") in the first place once
+  reminders are connected, then up to 6 favourite apps (`DOCK_COLUMNS`, `DOCK_SIZE`). Sizes were made smaller on
+  Nick's request (clock 52sp, reminder 1 at 20sp, others 15sp and 13sp, icons 40dp). It opens a panel: "What do you want to remember?", then "Put it at the top" or "Put it at the bottom".
 - The card subtitle is the first line of `Detail`. The sheet shows all of it.
 - The dock defaults to one row of 5 (Phone, WhatsApp, Messages, Camera, Photos), skipping any not installed.
-  The second row holds the "Add" button and favourites 6 to 9. The family can choose their own from the hidden menu ("Choose dock apps").
+  The "Add" button comes first, then the apps. The family can choose their own from the hidden menu ("Choose dock apps").
 - Favourites page (`FavouritesActivity`): swipe right on the home screen (finger moving right) and it slides in
   from the left; swipe left or Back to return. Up to 6 rows of 4 (`PAGE_SIZE`, `Store.pageApps`). Dad adds with the
   dashed "+" (opens All apps in pick mode, `DrawerActivity.PICK`), or "Add to Favourites page" from the hold menu in

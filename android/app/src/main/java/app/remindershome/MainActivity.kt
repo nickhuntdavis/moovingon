@@ -106,7 +106,7 @@ class MainActivity : Activity() {
             onSwipe = { openDrawer(focusSearch = false) }
             // Swipe right (finger moving to the right): the Favourites page slides in from the left.
             onSwipeSideways = { toRight -> if (toRight && sheet?.isShowing != true) openFavourites() }
-            setPadding(dp(20), dp(26), dp(20), dp(14))
+            setPadding(dp(16), dp(20), dp(16), dp(12))
             fitsSystemWindows = true
             // Settings are for the family: a long, deliberate 3-second hold, so Dad does not open them by chance.
             holdMillis = 3000L
@@ -124,7 +124,7 @@ class MainActivity : Activity() {
             addView(list)
         }
         val scrollParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        scrollParams.topMargin = dp(18)
+        scrollParams.topMargin = dp(14)
         root.addView(scroll, scrollParams)
         // Swipe up opens all apps from anywhere (the app row and search bar too). On the reminders it only
         // does so once they cannot scroll down any further.
@@ -160,18 +160,18 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(dp(18), dp(18)))
             addView(TextView(context).apply {
                 text = "Search apps, contacts and the web"
-                textSize = 15f
+                textSize = 14f
                 setTextColor(MUTED)
                 maxLines = 1
                 setPadding(dp(10), 0, 0, 0)
             })
         }
-        root.addView(searchBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+        root.addView(searchBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)))
 
         dock = GridLayout(this).apply {
-            columnCount = 5
-            background = rounded(SURFACE, LINE, 28f)
-            setPadding(dp(6), dp(16), dp(6), dp(10))
+            columnCount = DOCK_COLUMNS
+            background = rounded(SURFACE, LINE, 24f)
+            setPadding(dp(4), dp(12), dp(4), dp(8))
         }
         val dockParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -305,7 +305,7 @@ class MainActivity : Activity() {
         box.addView(TextClock(this).apply {
             format12Hour = "h:mm"
             format24Hour = "HH:mm"
-            textSize = 64f
+            textSize = 52f
             letterSpacing = -0.03f
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             includeFontPadding = false
@@ -316,26 +316,26 @@ class MainActivity : Activity() {
         // Long lines ("Wednesday afternoon") shrink to fit beside the clock rather than wrap.
         fun fit(view: TextView, max: Int) {
             view.maxLines = 1
-            view.setAutoSizeTextTypeUniformWithConfiguration(14, max, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+            view.setAutoSizeTextTypeUniformWithConfiguration(12, max, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
         }
         // "Sunday afternoon": one line, one size, only the day in its colour.
         dayLine = TextView(this).apply {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             includeFontPadding = false
             setTextColor(Color.WHITE)
-            fit(this, 26)
+            fit(this, 21)
         }
-        words.addView(dayLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(32)))
+        words.addView(dayLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)))
         words.addView(TextClock(this).apply {
             format12Hour = "d MMMM"
             format24Hour = "d MMMM"
             typeface = medium
             setTextColor(DATE)
-            fit(this, 18)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)).also { it.topMargin = dp(2) })
+            fit(this, 15)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(21)).also { it.topMargin = dp(2) })
         words.baselineAlignedChildIndex = 1  // the date line
         val wordsParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        wordsParams.leftMargin = dp(16)
+        wordsParams.leftMargin = dp(14)
         box.addView(words, wordsParams)
         updatePartOfDay()
         return box
@@ -527,7 +527,7 @@ class MainActivity : Activity() {
                 val params = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 )
-                params.bottomMargin = dp(8)
+                params.bottomMargin = dp(6)
                 val card = buildCard(reminder, sizeFor(index))
                 cardViews[reminder.id] = card
                 list.addView(card, params)
@@ -644,7 +644,7 @@ class MainActivity : Activity() {
             setPadding(dp(10), dp(10), dp(10), 0)
         }
         column.addView(photoView(reminder.image, if (big) 18f else 14f),
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(150)))
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(120)))
         // The text row sits under the photo, inside the same card.
         card.background = null
         card.setPadding(dp(10), dp(if (big) 14 else 12), dp(6), dp(if (big) 16 else 14))
@@ -667,15 +667,15 @@ class MainActivity : Activity() {
                 big -> {
                     // Reminder 1 wears the colour of the day.
                     background = rounded(dayColour(today()), null, 24f)
-                    setPadding(dp(20), dp(20), dp(16), dp(20))
+                    setPadding(dp(16), dp(16), dp(14), dp(16))
                 }
                 quiet -> {
                     background = rounded(Color.TRANSPARENT, LINE, 16f)
-                    setPadding(dp(18), dp(12), dp(14), dp(12))
+                    setPadding(dp(16), dp(9), dp(12), dp(9))
                 }
                 else -> {
                     background = rounded(SURFACE, LINE, 20f)
-                    setPadding(dp(18), dp(15), dp(14), dp(15))
+                    setPadding(dp(16), dp(12), dp(12), dp(12))
                 }
             }
         }
@@ -685,17 +685,17 @@ class MainActivity : Activity() {
             text = reminder.text
             when {
                 big -> {
-                    textSize = 24f; typeface = medium; setTextColor(AMBER_INK)
+                    textSize = 20f; typeface = medium; setTextColor(AMBER_INK)
                     letterSpacing = -0.01f; setLineSpacing(0f, 1.05f)
                 }
-                quiet -> { textSize = 14f; typeface = medium; setTextColor(QUIET) }
-                else -> { textSize = 17f; typeface = medium; setTextColor(TEXT) }
+                quiet -> { textSize = 13f; typeface = medium; setTextColor(QUIET) }
+                else -> { textSize = 15f; typeface = medium; setTextColor(TEXT) }
             }
         })
         if (short.isNotEmpty() && !quiet) {
             words.addView(TextView(this).apply {
                 text = short
-                textSize = if (big) 14f else 13f
+                textSize = if (big) 13f else 12f
                 setTextColor(if (big) AMBER_SUB else MUTED)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -704,7 +704,7 @@ class MainActivity : Activity() {
         }
         card.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        val arrowParams = LinearLayout.LayoutParams(dp(18), dp(18))
+        val arrowParams = LinearLayout.LayoutParams(dp(16), dp(16))
         arrowParams.leftMargin = dp(12)
         card.addView(chevron(if (big) AMBER_INK else CHEVRON), arrowParams)
         return card
@@ -1132,9 +1132,9 @@ class MainActivity : Activity() {
     private fun buildDock() {
         dock.removeAllViews()
         val apps = dockApps(this, store)
-        // Dad's "Add" button always takes the first place of the second row, once reminders are connected.
+        // One row of 7. Dad's "Add" button always takes the first place, once reminders are connected.
         val withAdd = store.isConfigured
-        val cells = if (withAdd) maxOf(6, apps.size + 1) else apps.size
+        val cells = if (withAdd) apps.size + 1 else apps.size
         dock.visibility = if (cells == 0) View.GONE else View.VISIBLE
         if (withAdd) {
             val add = LinearLayout(this).apply {
@@ -1150,23 +1150,23 @@ class MainActivity : Activity() {
                     setColor(TILE); cornerRadius = dpf(15f)
                     setStroke(dp(2), AMBER, dpf(4f), dpf(3f))
                 }
-                setPadding(dp(12), dp(12), dp(12), dp(12))
-            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
             add.addView(TextView(this).apply {
                 text = "Add"
-                textSize = 11f
+                textSize = 10f
                 typeface = medium
                 setTextColor(QUIET)
                 gravity = Gravity.CENTER
                 setPadding(0, dp(6), 0, 0)
             })
-            val params = GridLayout.LayoutParams(GridLayout.spec(1), GridLayout.spec(0, 1f))
+            val params = GridLayout.LayoutParams(GridLayout.spec(0), GridLayout.spec(0, 1f))
             params.width = 0
-            params.setMargins(dp(2), 0, dp(2), 0)
+            params.setMargins(dp(1), 0, dp(1), 0)
             dock.addView(add, params)
         }
         for ((i, app) in apps.withIndex()) {
-            val index = if (withAdd && i >= 5) i + 1 else i
+            val index = if (withAdd) i + 1 else i
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -1180,7 +1180,7 @@ class MainActivity : Activity() {
                 if (app.icon != null) setImageDrawable(app.icon)
                 else setImageResource(android.R.drawable.sym_def_app_icon)
             }
-            cell.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)))
+            cell.addView(icon, LinearLayout.LayoutParams(dp(40), dp(40)))
             // Hold to pick it up, drag onto another app to swap places. Let go without moving: the menu.
             cell.setOnLongClickListener {
                 if (app.key == null) { favouriteMenu(app); return@setOnLongClickListener true }
@@ -1215,7 +1215,7 @@ class MainActivity : Activity() {
             }
             cell.addView(TextView(this).apply {
                 text = app.label
-                textSize = 11f
+                textSize = 10f
                 typeface = medium
                 setTextColor(QUIET)
                 gravity = Gravity.CENTER
@@ -1223,12 +1223,9 @@ class MainActivity : Activity() {
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(0, dp(6), 0, 0)
             })
-            val params = GridLayout.LayoutParams(
-                GridLayout.spec(index / 5), GridLayout.spec(index % 5, 1f)
-            )
+            val params = GridLayout.LayoutParams(GridLayout.spec(0), GridLayout.spec(index, 1f))
             params.width = 0
-            // A second row only exists once there are more than 5 cells.
-            params.setMargins(dp(2), 0, dp(2), if (index < 5 && cells > 5) dp(14) else 0)
+            params.setMargins(dp(1), 0, dp(1), 0)
             dock.addView(cell, params)
         }
     }

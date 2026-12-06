@@ -10,13 +10,14 @@ import android.provider.MediaStore
 /** One app in the dock at the bottom of the home screen. */
 class DockApp(val label: String, val intent: Intent, val icon: Drawable?, val key: String?)
 
-/** Favourite apps. The dock has 10 places: the 6th (first of the second row) is Dad's "Add" button. */
-const val DOCK_SIZE = 9
+/** The app row: one row of 7 places. The first is Dad's "Add" button, so it holds up to 6 apps. */
+const val DOCK_COLUMNS = 7
+const val DOCK_SIZE = 6
 const val DEFAULT_DOCK_SIZE = 5
 
 /**
  * The apps shown in the dock: the family's choice if they made one, otherwise a default set.
- * Apps that are not installed are left out, so the dock may hold fewer than 10.
+ * Apps that are not installed are left out, so the dock may hold fewer.
  */
 fun dockApps(context: Context, store: Store): List<DockApp> {
     val pm = context.packageManager
