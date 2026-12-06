@@ -907,8 +907,8 @@ class MainActivity : Activity() {
     }
 
     /**
-     * The reward for finishing one: a gold sunburst and two bursts of gold stars fly out of the tick (like a
-     * bowling alley strike), and "Well done!" bounces in. Closes by itself after about 3.5 seconds.
+     * The reward for finishing one: one of seven celebrations (gold stars, confetti, fireworks, magic, woodwork,
+     * birds, or a rare bowling strike) with its headline bouncing in. Closes by itself after about 3.5 seconds.
      */
     private fun showThanks(dialog: Dialog, panel: LinearLayout, reminder: Reminder) {
         panel.removeAllViews()
@@ -918,7 +918,9 @@ class MainActivity : Activity() {
         val stageHeight = dp(400)
         val tickTop = dp(56)
         val stage = FrameLayout(this).apply { clipChildren = false }
-        stage.addView(Celebration(this, (tickTop + dp(44)).toFloat() / stageHeight),
+        // One of seven celebrations, picked at random (some much rarer than others).
+        val celebration = Celebration(this, (tickTop + dp(44)).toFloat() / stageHeight)
+        stage.addView(celebration,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         val column = LinearLayout(this).apply {
@@ -938,7 +940,7 @@ class MainActivity : Activity() {
         column.addView(tick, LinearLayout.LayoutParams(dp(88), dp(88)))
 
         val cheer = TextView(this).apply {
-            text = "Well done!"
+            text = celebration.style.headline
             textSize = 44f
             typeface = Typeface.create(medium, Typeface.BOLD)
             gravity = Gravity.CENTER

@@ -48,8 +48,10 @@ and it has not been done since. Dad finishing one sets its `Completed at` and ad
 - New on screen: a reminder that was not on Dad's screen last time he looked (`Store.seenIds`) rises in, gets a
   sweep of light and a pulsing ring; reminder 1 gets a bigger, longer show with a heartbeat. It runs when the
   window gets focus (after unlock), never for his own reminders, and not the first time a list is shown.
-- Finishing one shows the "Well done!" celebration (`Celebration` in `Effects.kt`): gold sunburst and two
-  bursts of gold stars from the tick, about 3.5 seconds, then the panel closes by itself.
+- Finishing one shows a celebration (`Celebration` in `Effects.kt`), one of 7 picked by weight
+  (`Celebration.Style`): gold stars 35% "Well done!", confetti 25%, fireworks 15% "Brilliant!", magic 10% "Magic!",
+  woodwork shavings 7% "Nailed it!", golden birds 5% "Wonderful!", bowling strike 3% "STRIKE!". About 3.5 seconds,
+  then the panel closes by itself.
 - Marking done is never a single tap. It needs a confirmation step plus a 3-second press and hold. Letting go cancels.
 - Only the first 7 active reminders (by `Position`) reach the phone (`MAX_ON_SCREEN` in `api.js` and `Data.kt`). The rest wait in a queue.
 - Order sets size on the phone: reminder 1 is large (amber), 2 to 4 medium, 5 to 7 small.
