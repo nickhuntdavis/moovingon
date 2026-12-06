@@ -17,14 +17,16 @@ on purpose. Do not restore it.
 | Table template | `baserow-import.csv` | Imported into Baserow once to create the table. |
 | Installable APK | `web/reminders-home.apk` | Served by Netlify so the phone can download it. |
 
-Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `Prominence`
+Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `Image` (a photo's web address), `Prominence`
 (`big` / `normal` / `quiet`), `Position`, `Status` (`active` / `done` / `removed`), `Added by`,
 `Created at`, `Completed at`.
 
 ## How the pieces talk
 
 - Phone: `GET /api/device/reminders` and `POST /api/device/complete`, header `X-Device-Key`.
-- Family page: `GET/POST /api/family/reminders`, `PATCH /api/family/reminders/:id`, header `X-Family-Password`.
+- Family page: `GET/POST /api/family/reminders`, `PATCH /api/family/reminders/:id`, `POST /api/family/upload`, header `X-Family-Password`.
+- Photos: the family page shrinks them to 1600 px JPEG, the API stores them with Baserow's file upload and saves
+  the returned address in `Image`. Anyone with that (unguessable) address can view the photo.
 - `netlify.toml` redirects `/api/*` to the function. The Baserow token only exists on the server.
 - Netlify env vars: `BASEROW_TOKEN`, `BASEROW_TABLE_ID`, `FAMILY_PASSWORD`, `DEVICE_KEY`, optional `BASEROW_URL`.
 
@@ -71,8 +73,8 @@ cp app/build/outputs/apk/release/app-release.apk ../web/reminders-home.apk
   large clock, reminder cards with no button (tap opens a bottom sheet with the full detail, who added it
   and when, "Not yet, keep it" and the hold-to-confirm control), and a dock of up to 10 apps in two rows of 5.
 - The card subtitle is the first line of `Detail`. The sheet shows all of it.
-- The dock uses a default set (Phone, WhatsApp, Messages, Camera, Photos, Contacts, Clock, Maps, Weather,
-  Music), skipping any not installed. The family can choose their own from the hidden menu ("Choose dock apps").
+- The dock defaults to one row of 5 (Phone, WhatsApp, Messages, Camera, Photos), skipping any not installed.
+  A second row only appears when a 6th favourite is added (10 at most). The family can choose their own from the hidden menu ("Choose dock apps").
 - Favourites (the dock) can also be changed by holding an app: in the dock ("Remove from favourites") or in
   All apps ("Add to favourites"). The first change turns the default set into a stored list (`Store.dockApps`);
   `NO_FAVOURITES` marks a deliberately empty dock.
@@ -80,6 +82,10 @@ cp app/build/outputs/apk/release/app-release.apk ../web/reminders-home.apk
   grid with a search box. Swipe down at the top closes it. Search order is fixed: apps, then a hand-made list
   of settings shortcuts (Android has no public settings search), then contacts (asks for READ_CONTACTS the
   first time), then "Search Google". Enter opens the first result.
+- Reminder photos: shown as a banner on big and normal cards (not quiet ones) and large in the panel. The phone
+  keeps a copy of each in its cache folder (`Images`), so they show offline.
+- Background photo: Dad picks one of his own photos (hold an empty part of the home screen, search
+  "Background photo", or the family menu). It is stored on the phone only (`Background`), with a dark shade over it.
 - The phone uses the system sans-serif font. The canvas uses Inter and Space Grotesk, which are not bundled.
 - Setup and the app list use a light theme (`FamilyTheme`). They are for the family, not Dad.
 - Do not spend time on accessibility audits (WCAG, contrast, aria) unless Nick asks.

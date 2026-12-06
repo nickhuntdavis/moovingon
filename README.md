@@ -12,7 +12,7 @@ A home screen for Dad's Android phone that shows up to 4 reminders set by the fa
 
 ### 1. Baserow table (5 minutes)
 
-1. In Baserow, create a table with **Import a CSV file** and choose `baserow-import.csv` from this repo. Tick "First row is header".
+1. In Baserow, create a table with **Import a CSV file** and choose `baserow-import.csv` from this repo (it includes the `Image` column). Tick "First row is header".
 2. Note the table id (the number after `/table/` in the address bar).
 3. Create a database token (profile, then "Database tokens") with create, read and update rights on that table.
 
@@ -48,6 +48,9 @@ A home screen for Dad's Android phone that shows up to 4 reminders set by the fa
 - The first line of a reminder's extra detail shows on the card. The rest shows when he taps it.
 - **All apps:** swipe up anywhere on the home screen, or tap the search bar. Swipe down to close.
 - **Search** finds apps first, then phone settings, then contacts (it asks permission the first time), then offers a Google search. Enter opens the top result.
+- **Photos on reminders:** add one when creating a reminder, or with "Add photo" on an existing one. It shows large on his screen and is kept on the phone for offline use.
+- **Background photo:** on the phone, hold an empty part of the home screen and choose "Choose a photo" (or search "Background photo"). It stays on the phone only.
+- The dock starts with one row of 5 apps. A second row appears once a 6th favourite is added.
 - **Favourites:** hold an app in All apps and choose "Add to favourites" (up to 10), or hold one in the dock and choose "Remove from favourites".
 
 ## Updating the app

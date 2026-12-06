@@ -105,7 +105,7 @@ class DrawerActivity : Activity() {
         SettingsItem("Language and keyboard", Settings.ACTION_LOCALE_SETTINGS, "language keyboard input"),
         SettingsItem("Storage", Settings.ACTION_INTERNAL_STORAGE_SETTINGS, "space memory full"),
         SettingsItem("Cast screen", Settings.ACTION_CAST_SETTINGS, "tv chromecast mirror"),
-        SettingsItem("Wallpaper", Intent.ACTION_SET_WALLPAPER, "background picture"),
+        SettingsItem("Background photo", Background.PICK_ACTION, "background wallpaper picture photo image"),
         SettingsItem("Home app", Settings.ACTION_HOME_SETTINGS, "launcher home screen"),
         SettingsItem("About phone", Settings.ACTION_DEVICE_INFO_SETTINGS, "phone number model version"),
         SettingsItem("All settings", Settings.ACTION_SETTINGS, "settings preferences options"),
@@ -457,7 +457,11 @@ class DrawerActivity : Activity() {
         when (row) {
             is Row.Header -> {}
             is Row.AppRow -> launch(row.app)
-            is Row.SettingRow -> open(Intent(row.item.action))
+            is Row.SettingRow -> if (row.item.action == Background.PICK_ACTION) {
+                startActivity(Intent(this, MainActivity::class.java).setAction(Background.PICK_ACTION))
+            } else {
+                open(Intent(row.item.action))
+            }
             is Row.ContactRow -> open(Intent(Intent.ACTION_VIEW, row.uri))
             is Row.AllowContacts -> requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS), CONTACTS_REQUEST)
             is Row.WebRow -> {
@@ -570,6 +574,12 @@ class DrawerActivity : Activity() {
 class SwipeLayout(context: android.content.Context, private val upward: Boolean) : LinearLayout(context) {
     var onSwipe: (() -> Unit)? = null
     var canSwipe: () -> Boolean = { true }
+    /** Called after a still, long press, with the screen position. */
+    var onLongPress: ((Float, Float) -> Unit)? = null
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private var rawX = 0f
+    private var rawY = 0f
+    private val longPress = Runnable { onLongPress?.invoke(rawX, rawY) }
     private var startX = 0f
     private var startY = 0f
     private var fired = false
@@ -577,12 +587,19 @@ class SwipeLayout(context: android.content.Context, private val upward: Boolean)
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { startX = event.x; startY = event.y; fired = false }
+            MotionEvent.ACTION_DOWN -> {
+                startX = event.x; startY = event.y; fired = false
+                rawX = event.rawX; rawY = event.rawY
+                if (onLongPress != null) postDelayed(longPress, 700)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
             MotionEvent.ACTION_MOVE -> {
+                if (Math.abs(event.x - startX) > slop || Math.abs(event.y - startY) > slop) removeCallbacks(longPress)
                 val dy = if (upward) startY - event.y else event.y - startY
                 val dx = event.x - startX
                 if (!fired && dy > threshold && dy > Math.abs(dx) * 1.5f && canSwipe()) {
                     fired = true
+                    removeCallbacks(longPress)
                     onSwipe?.invoke()
                     return true
                 }

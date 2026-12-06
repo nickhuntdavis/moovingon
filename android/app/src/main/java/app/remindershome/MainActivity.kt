@@ -55,6 +55,7 @@ private const val GREEN = 0xFF34D399.toInt()
 private const val REFRESH_MILLIS = 60_000L
 private const val SECRET_HOLD_MILLIS = 5_000L
 private const val STALE_MILLIS = 15 * 60_000L
+private const val PICK_BACKGROUND = 11
 
 class MainActivity : Activity() {
     private lateinit var store: Store
@@ -62,6 +63,10 @@ class MainActivity : Activity() {
     private lateinit var dock: GridLayout
     private lateinit var status: TextView
     private lateinit var scroll: ScrollView
+    private lateinit var header: View
+    private lateinit var searchBar: View
+    private lateinit var backgroundPhoto: ImageView
+    private lateinit var backgroundShade: View
     private val handler = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
     private var sheet: Dialog? = null
@@ -88,12 +93,13 @@ class MainActivity : Activity() {
         val root = SwipeLayout(this, upward = true).apply {
             orientation = LinearLayout.VERTICAL
             onSwipe = { openDrawer(focusSearch = false) }
-            setBackgroundColor(BG)
             setPadding(dp(20), dp(26), dp(20), dp(14))
             fitsSystemWindows = true
+            onLongPress = { x, y -> if (isEmptySpace(x, y)) backgroundMenu() }
         }
 
-        root.addView(buildHeader())
+        header = buildHeader()
+        root.addView(header)
 
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         scroll = ScrollView(this).apply {
@@ -124,7 +130,7 @@ class MainActivity : Activity() {
         handleParams.bottomMargin = dp(10)
         root.addView(handleBar, handleParams)
 
-        val searchBar = LinearLayout(this).apply {
+        searchBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = rounded(SURFACE, LINE, 24f)
@@ -156,8 +162,83 @@ class MainActivity : Activity() {
         dockParams.topMargin = dp(10)
         root.addView(dock, dockParams)
 
-        setContentView(root)
+        // His background photo sits behind everything, with a dark shade so the words stay readable.
+        val frame = FrameLayout(this).apply { setBackgroundColor(BG) }
+        backgroundPhoto = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        backgroundShade = View(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0x8C0D0E11.toInt(), 0x590D0E11, 0x8C0D0E11.toInt(), 0xEB0D0E11.toInt()),
+            )
+        }
+        val fill = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        frame.addView(backgroundPhoto, fill)
+        frame.addView(backgroundShade, FrameLayout.LayoutParams(fill))
+        frame.addView(root, FrameLayout.LayoutParams(fill))
+        setContentView(frame)
+        showBackground()
         render(force = true)
+        if (intent?.action == Background.PICK_ACTION) pickBackground()
+    }
+
+    // ---------- Background photo ----------
+
+    private fun showBackground() {
+        background.execute {
+            val bitmap = Background.load(this)
+            handler.post {
+                if (isFinishing || isDestroyed) return@post
+                backgroundPhoto.setImageBitmap(bitmap)
+                backgroundPhoto.visibility = if (bitmap == null) View.GONE else View.VISIBLE
+                backgroundShade.visibility = backgroundPhoto.visibility
+            }
+        }
+    }
+
+    /** True when the point is not on the clock, a reminder, the search bar or the dock. */
+    private fun isEmptySpace(rawX: Float, rawY: Float): Boolean {
+        if (sheet?.isShowing == true) return false
+        val busy = mutableListOf(header, searchBar, dock)
+        for (i in 0 until list.childCount) busy.add(list.getChildAt(i))
+        val rect = android.graphics.Rect()
+        return busy.none { it.isShown && it.getGlobalVisibleRect(rect) && rect.contains(rawX.toInt(), rawY.toInt()) }
+    }
+
+    private fun backgroundMenu() {
+        val has = Background.exists(this)
+        val options = if (has) arrayOf("Choose a different photo", "Remove the photo") else arrayOf("Choose a photo")
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("Background photo")
+            .setItems(options) { _, which ->
+                if (which == 0) pickBackground()
+                else { Background.remove(this); showBackground() }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun pickBackground() {
+        val pick = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+        try {
+            startActivityForResult(Intent.createChooser(pick, "Choose a photo"), PICK_BACKGROUND)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No photo app found", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        if (requestCode != PICK_BACKGROUND || resultCode != RESULT_OK || uri == null) return
+        background.execute {
+            val saved = try { Background.save(this, uri) } catch (e: Exception) { false }
+            handler.post {
+                if (isFinishing || isDestroyed) return@post
+                if (saved) showBackground()
+                else Toast.makeText(this, "That photo could not be used", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun onResume() {
@@ -179,6 +260,7 @@ class MainActivity : Activity() {
         // Home pressed while already here: close any open reminder and refresh.
         sheet?.dismiss()
         sync()
+        if (intent?.action == Background.PICK_ACTION) pickBackground()
     }
 
     @Deprecated("Deprecated in Java")
@@ -235,7 +317,7 @@ class MainActivity : Activity() {
 
     private fun showFamilyMenu() {
         val options = arrayOf(
-            "All apps", "Choose dock apps", "Refresh now", "Connection setup", "Choose home app", "Phone settings",
+            "All apps", "Choose dock apps", "Background photo", "Refresh now", "Connection setup", "Choose home app", "Phone settings",
         )
         AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
             .setTitle("Family menu")
@@ -243,10 +325,11 @@ class MainActivity : Activity() {
                 when (which) {
                     0 -> startActivity(Intent(this, AppsActivity::class.java))
                     1 -> startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.PICK_DOCK, true))
-                    2 -> sync(announce = true)
-                    3 -> startActivity(Intent(this, SetupActivity::class.java))
-                    4 -> open(Intent(Settings.ACTION_HOME_SETTINGS))
-                    5 -> open(Intent(Settings.ACTION_SETTINGS))
+                    2 -> backgroundMenu()
+                    3 -> sync(announce = true)
+                    4 -> startActivity(Intent(this, SetupActivity::class.java))
+                    5 -> open(Intent(Settings.ACTION_HOME_SETTINGS))
+                    6 -> open(Intent(Settings.ACTION_SETTINGS))
                 }
             }
             .setNegativeButton("Close", null)
@@ -258,7 +341,7 @@ class MainActivity : Activity() {
     private fun render(force: Boolean = false) {
         val reminders = store.visible()
         val signature = reminders.joinToString("|") {
-            "${it.id}:${it.text}:${it.detail}:${it.prominence}:${it.addedBy}:${it.createdAt}"
+            "${it.id}:${it.text}:${it.detail}:${it.prominence}:${it.addedBy}:${it.createdAt}:${it.image}"
         }
         if (force || signature != shownSignature) {
             shownSignature = signature
@@ -301,7 +384,36 @@ class MainActivity : Activity() {
         imageTintList = ColorStateList.valueOf(color)
     }
 
+    /** A rounded photo, cropped to fill its box. */
+    private fun photoView(url: String, radiusDp: Float): ImageView = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        background = rounded(TILE, null, radiusDp)
+        clipToOutline = true
+        Images.load(this@MainActivity, url, this)
+    }
+
     private fun buildCard(reminder: Reminder): View {
+        val card = buildCardRow(reminder)
+        // Quiet reminders stay small: their photo only shows when opened.
+        if (reminder.image.isBlank() || reminder.prominence == "quiet") return card
+        val big = reminder.prominence == "big"
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = true
+            setOnClickListener { openReminder(reminder) }
+            background = if (big) rounded(AMBER, null, 24f) else rounded(SURFACE, LINE, 20f)
+            setPadding(dp(10), dp(10), dp(10), 0)
+        }
+        column.addView(photoView(reminder.image, if (big) 18f else 14f),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(if (big) 170 else 120)))
+        // The text row sits under the photo, inside the same card.
+        card.background = null
+        card.setPadding(dp(10), dp(if (big) 14 else 12), dp(6), dp(if (big) 16 else 14))
+        column.addView(card)
+        return column
+    }
+
+    private fun buildCardRow(reminder: Reminder): LinearLayout {
         val big = reminder.prominence == "big"
         val quiet = reminder.prominence == "quiet"
         val short = shortLine(reminder)
@@ -407,6 +519,11 @@ class MainActivity : Activity() {
 
         // Title, detail and who added it. Long text scrolls so the buttons stay on screen.
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (reminder.image.isNotBlank()) {
+            val photoParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(240))
+            photoParams.bottomMargin = dp(18)
+            words.addView(photoView(reminder.image, 20f), photoParams)
+        }
         words.addView(TextView(this).apply {
             text = "REMINDER"
             textSize = 12f
@@ -440,7 +557,8 @@ class MainActivity : Activity() {
                 setPadding(0, dp(10), 0, 0)
             })
         }
-        val maxWordsHeight = (resources.displayMetrics.heightPixels * 0.42f).toInt()
+        val share = if (reminder.image.isNotBlank()) 0.6f else 0.42f
+        val maxWordsHeight = (resources.displayMetrics.heightPixels * share).toInt()
         val wordsScroll = object : ScrollView(this) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 super.onMeasure(
@@ -565,6 +683,8 @@ class MainActivity : Activity() {
                 if (store.pending.isEmpty()) {
                     store.cached = Api.fetch(store)
                     store.lastSync = System.currentTimeMillis()
+                    // Keep photos on the phone so they still show offline.
+                    Images.keepOnly(this, store.cached.map { it.image })
                 } else {
                     error = "Waiting to send a completed reminder"
                 }
@@ -633,7 +753,8 @@ class MainActivity : Activity() {
                 GridLayout.spec(index / 5), GridLayout.spec(index % 5, 1f)
             )
             params.width = 0
-            params.setMargins(dp(2), 0, dp(2), if (index < 5) dp(14) else 0)
+            // A second row only exists once there are more than 5 favourites.
+            params.setMargins(dp(2), 0, dp(2), if (index < 5 && apps.size > 5) dp(14) else 0)
             dock.addView(cell, params)
         }
     }

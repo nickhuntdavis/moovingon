@@ -43,6 +43,13 @@
   .empty { color:var(--soft); padding:6px 2px; }
   .hidden { display:none; }
   .top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .photo { display:block; width:100%; max-height:220px; object-fit:cover; border-radius:10px; margin:0 0 10px; background:#e5e7eb; }
+  .preview { display:none; position:relative; margin-bottom:10px; }
+  .preview.on { display:block; }
+  .preview img { display:block; width:100%; max-height:220px; object-fit:cover; border-radius:10px; }
+  .preview button { position:absolute; right:8px; top:8px; }
+  .pick { display:inline-block; border:1px dashed #b6bec8; border-radius:10px; padding:10px 14px; background:#fff; cursor:pointer; margin-bottom:12px; }
+  .pick input { display:none; }
 </style>
 </head>
 <body>
@@ -74,6 +81,9 @@
       <input type="text" id="newText" maxlength="120" placeholder="Take your morning tablets" required>
       <label for="newDetail">Extra line (optional)</label>
       <input type="text" id="newDetail" maxlength="200" placeholder="They are in the blue box by the kettle">
+      <label>Photo (optional, shown large on his screen)</label>
+      <div class="preview" id="newPreview"><img id="newPreviewImg" alt=""><button type="button" id="newPhotoRemove">Remove</button></div>
+      <label class="pick" id="newPick"><input type="file" id="newPhoto" accept="image/*">Choose a photo</label>
       <label>How prominent?</label>
       <div class="seg">
         <label><input type="radio" name="newProm" value="big"><span>Big</span></label>
@@ -101,6 +111,45 @@
 const $ = (id) => document.getElementById(id);
 let state = { reminders: [], maxOnScreen: 4 };
 let busy = false;
+let newPhoto = null; // { data, type, preview } waiting to be added with a new reminder
+
+// Shrinks a photo on this device before sending it, so it uploads quickly and fits the phone screen.
+function shrinkPhoto(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) return reject(new Error('Choose a photo file'));
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('That photo could not be read'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('That photo could not be opened'));
+      img.onload = () => {
+        const max = 1600;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        const preview = canvas.toDataURL('image/jpeg', 0.85);
+        resolve({ data: preview.split(',')[1], type: 'image/jpeg', preview });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function uploadPhoto(photo) {
+  const res = await api('POST', '/upload', { data: photo.data, type: photo.type });
+  return res.url;
+}
+
+function pickPhoto(onPicked) {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/*';
+  input.onchange = () => { if (input.files[0]) onPicked(input.files[0]); };
+  input.click();
+}
 
 function say(text, isError) {
   const m = $('msg');
@@ -168,6 +217,7 @@ function activeCard(r, index, active) {
 
   return el('div', { class: 'card ' + r.prominence + (onScreen ? '' : ' waiting') },
     el('div', { class: 'slot' }, onScreen ? 'Slot ' + (index + 1) : 'Waiting'),
+    r.image ? el('img', { class: 'photo', src: r.image, alt: '' }) : null,
     el('div', { class: 'text' }, r.text),
     r.detail ? el('div', { class: 'detail' }, r.detail) : null,
     el('div', { class: 'meta' }, 'Added' + (r.addedBy ? ' by ' + r.addedBy : '') + (r.createdAt ? ' on ' + when(r.createdAt) : '')),
@@ -182,6 +232,17 @@ function activeCard(r, index, active) {
         if (detail === null) return;
         act(() => api('PATCH', '/reminders/' + r.id, { text, detail }), 'Saved');
       } }, 'Edit'),
+      el('button', { type: 'button', onclick: () => pickPhoto((file) => act(async () => {
+        const photo = await shrinkPhoto(file);
+        say('Uploading photo…');
+        const url = await uploadPhoto(photo);
+        await api('PATCH', '/reminders/' + r.id, { image: url });
+      }, 'Photo saved')) }, r.image ? 'Change photo' : 'Add photo'),
+      r.image ? el('button', { type: 'button', onclick: () => {
+        if (confirm('Remove the photo from "' + r.text + '"?')) {
+          act(() => api('PATCH', '/reminders/' + r.id, { image: '' }), 'Photo removed');
+        }
+      } }, 'Remove photo') : null,
       el('button', { type: 'button', class: 'danger', onclick: () => {
         if (confirm('Take "' + r.text + '" off his screen?')) {
           act(() => api('PATCH', '/reminders/' + r.id, { status: 'removed' }), 'Removed');
@@ -195,6 +256,7 @@ function historyCard(r) {
   const label = r.status === 'done' ? 'Dad marked this done' : 'Removed by family';
   return el('div', { class: 'card' },
     el('div', { class: 'text' }, r.text),
+    r.image ? el('img', { class: 'photo', src: r.image, alt: '' }) : null,
     r.detail ? el('div', { class: 'detail' }, r.detail) : null,
     el('div', { class: 'meta' }, label + (r.completedAt ? ' on ' + when(r.completedAt) : '') + (r.addedBy ? '. Added by ' + r.addedBy : '')),
     el('div', { class: 'row' },
@@ -242,16 +304,41 @@ $('loginForm').addEventListener('submit', (e) => {
 $('addForm').addEventListener('submit', (e) => {
   e.preventDefault();
   act(async () => {
+    let image = '';
+    if (newPhoto) {
+      say('Uploading photo…');
+      image = await uploadPhoto(newPhoto);
+    }
     await api('POST', '/reminders', {
       text: $('newText').value,
       detail: $('newDetail').value,
+      image,
       prominence: document.querySelector('input[name=newProm]:checked').value,
       addedBy: localStorage.getItem('who') || '',
     });
     $('newText').value = '';
     $('newDetail').value = '';
+    clearNewPhoto();
   }, 'Added');
 });
+
+function clearNewPhoto() {
+  newPhoto = null;
+  $('newPhoto').value = '';
+  $('newPreview').classList.remove('on');
+  $('newPick').style.display = '';
+}
+$('newPhoto').addEventListener('change', async () => {
+  const file = $('newPhoto').files[0];
+  if (!file) return;
+  try {
+    newPhoto = await shrinkPhoto(file);
+    $('newPreviewImg').src = newPhoto.preview;
+    $('newPreview').classList.add('on');
+    $('newPick').style.display = 'none';
+  } catch (e) { say(e.message, true); clearNewPhoto(); }
+});
+$('newPhotoRemove').addEventListener('click', clearNewPhoto);
 
 $('refresh').addEventListener('click', () => act(async () => {}, 'Up to date'));
 document.addEventListener('visibilitychange', () => {

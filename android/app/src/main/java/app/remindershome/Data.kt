@@ -14,6 +14,7 @@ data class Reminder(
     val prominence: String,
     val addedBy: String = "",
     val createdAt: String = "",
+    val image: String = "",
 )
 
 /** Everything kept on the phone: connection settings, the last list, and unsent completions. */
@@ -43,6 +44,7 @@ class Store(context: Context) {
                     JSONObject().put("id", it.id).put("text", it.text)
                         .put("detail", it.detail).put("prominence", it.prominence)
                         .put("addedBy", it.addedBy).put("createdAt", it.createdAt)
+                        .put("image", it.image)
                 )
             }
             prefs.edit().putString("cache", array.toString()).apply()
@@ -88,7 +90,7 @@ fun parseReminders(json: String): List<Reminder> {
         val o = array.getJSONObject(it)
         Reminder(
             o.getInt("id"), o.optString("text"), o.optString("detail"), o.optString("prominence", "normal"),
-            o.optString("addedBy"), o.optString("createdAt"),
+            o.optString("addedBy"), o.optString("createdAt"), o.optString("image"),
         )
     }
 }

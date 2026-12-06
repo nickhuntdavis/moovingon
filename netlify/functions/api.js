@@ -31,8 +31,45 @@ function header(event, name) {
   return h[name] || h[name.toLowerCase()] || '';
 }
 
+function baserowBase() {
+  return (process.env.BASEROW_URL || 'https://api.baserow.io').replace(/\/$/, '');
+}
+
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+// Stores a photo in Baserow's file storage and returns its web address.
+async function uploadImage(base64, type) {
+  if (!IMAGE_TYPES.includes(type)) throw new Error('The photo must be a JPEG, PNG or WebP image');
+  const bytes = Buffer.from(String(base64 || ''), 'base64');
+  if (bytes.length === 0) throw new Error('The photo is empty');
+  if (bytes.length > MAX_IMAGE_BYTES) throw new Error('The photo is too large (4 MB at most)');
+  const form = new FormData();
+  const extension = type.split('/')[1].replace('jpeg', 'jpg');
+  form.append('file', new Blob([bytes], { type }), `reminder.${extension}`);
+  const res = await fetch(`${baserowBase()}/api/user-files/upload-file/`, {
+    method: 'POST',
+    headers: { Authorization: `Token ${process.env.BASEROW_TOKEN}` },
+    body: form,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Photo upload failed (${res.status}): ${text.slice(0, 300)}`);
+  }
+  const data = await res.json();
+  if (!data.url) throw new Error('Photo upload gave no address');
+  return data.url;
+}
+
+function cleanImage(value) {
+  const url = String(value || '').trim();
+  if (url === '') return '';
+  if (!/^https?:\/\//i.test(url)) throw new Error('The photo address is not a web address');
+  return url;
+}
+
 async function baserow(method, path, body) {
-  const base = (process.env.BASEROW_URL || 'https://api.baserow.io').replace(/\/$/, '');
+  const base = baserowBase();
   const table = process.env.BASEROW_TABLE_ID;
   const res = await fetch(
     `${base}/api/database/rows/table/${table}/${path}?user_field_names=true&size=200`,
@@ -59,6 +96,7 @@ function fromRow(row) {
     id: row.id,
     text: row['Text'] || '',
     detail: row['Detail'] || '',
+    image: typeof row['Image'] === 'string' ? row['Image'] : '',
     prominence: PROMINENCES.includes(prominence) ? prominence : 'normal',
     position: Number(row['Position']) || 0,
     status: STATUSES.includes(status) ? status : 'active',
@@ -110,8 +148,8 @@ exports.handler = async (event) => {
         return json(200, {
           reminders: active
             .slice(0, MAX_ON_SCREEN)
-            .map(({ id, text, detail, prominence, addedBy, createdAt }) => ({
-              id, text, detail, prominence, addedBy, createdAt,
+            .map(({ id, text, detail, image, prominence, addedBy, createdAt }) => ({
+              id, text, detail, image, prominence, addedBy, createdAt,
             })),
         });
       }
@@ -140,6 +178,9 @@ exports.handler = async (event) => {
       if (method === 'GET' && path === '/family/reminders') {
         return json(200, { reminders: await listAll(), maxOnScreen: MAX_ON_SCREEN });
       }
+      if (method === 'POST' && path === '/family/upload') {
+        return json(200, { url: await uploadImage(body.data, body.type) });
+      }
       if (method === 'POST' && path === '/family/reminders') {
         const text = String(body.text || '').trim();
         if (!text) return json(400, { error: 'The reminder needs some text' });
@@ -147,6 +188,7 @@ exports.handler = async (event) => {
         const row = await baserow('POST', '', {
           Text: text,
           Detail: String(body.detail || '').trim(),
+          Image: cleanImage(body.image),
           Prominence: PROMINENCES.includes(body.prominence) ? body.prominence : 'normal',
           Position: String(nextPosition(all)),
           Status: 'active',
@@ -164,6 +206,7 @@ exports.handler = async (event) => {
           patch['Text'] = body.text.trim();
         }
         if (typeof body.detail === 'string') patch['Detail'] = body.detail.trim();
+        if (typeof body.image === 'string') patch['Image'] = cleanImage(body.image);
         if (PROMINENCES.includes(body.prominence)) patch['Prominence'] = body.prominence;
         if (body.position !== undefined && !Number.isNaN(Number(body.position))) {
           patch['Position'] = String(Number(body.position));
@@ -189,6 +232,7 @@ exports.handler = async (event) => {
 
     return json(404, { error: 'Not found' });
   } catch (err) {
-    return json(502, { error: err.message });
+    const userError = /^The photo|^Photo upload gave/.test(err.message);
+    return json(userError ? 400 : 502, { error: err.message });
   }
 };

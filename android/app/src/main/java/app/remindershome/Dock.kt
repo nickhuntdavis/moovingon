@@ -11,6 +11,7 @@ import android.provider.MediaStore
 class DockApp(val label: String, val intent: Intent, val icon: Drawable?, val key: String?)
 
 const val DOCK_SIZE = 10
+const val DEFAULT_DOCK_SIZE = 5
 
 /**
  * The apps shown in the dock: the family's choice if they made one, otherwise a default set.
@@ -48,6 +49,7 @@ fun dockApps(context: Context, store: Store): List<DockApp> {
     fun category(category: String): Intent =
         Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, category)
 
+    // Default: one row of 5. A second row only appears when more favourites are added.
     return listOfNotNull(
         make("Phone", Intent(Intent.ACTION_DIAL)),
         make("WhatsApp", launch("com.whatsapp", "com.whatsapp.w4b")),
@@ -58,15 +60,7 @@ fun dockApps(context: Context, store: Store): List<DockApp> {
             "com.google.android.apps.photos", "com.sec.android.gallery3d",
             "com.miui.gallery", "com.oneplus.gallery", "com.motorola.gallery",
         ) ?: category(Intent.CATEGORY_APP_GALLERY)),
-        make("Contacts", launch("com.google.android.contacts", "com.samsung.android.app.contacts")
-            ?: category(Intent.CATEGORY_APP_CONTACTS)),
-        make("Clock", launch("com.google.android.deskclock", "com.sec.android.app.clockpackage")
-            ?: Intent(AlarmClock.ACTION_SHOW_ALARMS)),
-        make("Maps", launch("com.google.android.apps.maps") ?: category(Intent.CATEGORY_APP_MAPS)),
-        make("Weather", launch("com.google.android.apps.weather", "com.sec.android.daemonapp")),
-        make("Music", launch("com.google.android.apps.youtube.music", "com.spotify.music")
-            ?: category(Intent.CATEGORY_APP_MUSIC)),
-    ).take(DOCK_SIZE)
+    ).take(DEFAULT_DOCK_SIZE)
 }
 
 // ---------- Favourites (the dock) ----------
