@@ -1,7 +1,0 @@
-app.remindershome.family-pngs-0 /home/user/moovingon/android/family/build/generated/res/pngs/release
-app.remindershome.family-resValues-1 /home/user/moovingon/android/family/build/generated/res/resValues/release
-app.remindershome.family-packageReleaseResources-2 /home/user/moovingon/android/family/build/intermediates/incremental/release/packageReleaseResources/merged.dir
-app.remindershome.family-packageReleaseResources-3 /home/user/moovingon/android/family/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
-app.remindershome.family-release-4 /home/user/moovingon/android/family/build/intermediates/merged_res/release/mergeReleaseResources
-app.remindershome.family-main-5 /home/user/moovingon/android/family/src/main/res
-app.remindershome.family-release-6 /home/user/moovingon/android/family/src/release/res

@@ -6,5 +6,6 @@ node_modules
 android/.gradle
 android/build
 android/app/build
+android/family/build
 android/local.properties
 *.keystore
