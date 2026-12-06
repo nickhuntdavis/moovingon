@@ -54,7 +54,7 @@ private const val QUIET = 0xFFA9AFBA.toInt()
 private const val CHEVRON = 0xFF5B616D.toInt()
 private const val AMBER = 0xFFF6C445.toInt()
 private const val AMBER_INK = 0xFF1A1405.toInt()
-private const val AMBER_SUB = 0xB30D0E11.toInt()  // card subtitle on reminder 1, over the day colour
+private const val AMBER_SUB = 0xB30D0E11.toInt()  // card subtitle on reminders 1 and 2, over their colour
 private const val WHATSAPP = 0xFF25D366.toInt()
 private const val CRITICAL = 0xFFDC2626.toInt()
 private const val CRITICAL_EDGE = 0xFFFCA5A5.toInt()
@@ -727,23 +727,32 @@ class MainActivity : Activity() {
         Images.load(this@MainActivity, url, this)
     }
 
-    /** Order sets size: number 1 is large, 2 to 4 medium, 5 to 7 small. */
+    /** Order sets size: numbers 1 and 2 are large ("big", "big2"), 3 and 4 medium, 5 to 7 small. */
     private fun sizeFor(index: Int) = when (index) {
         0 -> "big"
-        in 1..3 -> "normal"
+        1 -> "big2"
+        in 2..3 -> "normal"
         else -> "quiet"
     }
 
+    /**
+     * The two large reminders each have their own colour: reminder 1 the colour of the day, reminder 2 the colour
+     * of the day three days on (Monday blue with Thursday pink, Tuesday green with Friday orange, and so on), so
+     * the two never look alike.
+     */
+    private fun bigColour(size: String): Int =
+        if (size == "big2") dayColour((today() - 1 + 3) % 7 + 1) else dayColour(today())
+
     private fun buildCard(reminder: Reminder, size: String, isNew: Boolean = false): View {
         val card = buildCardRow(reminder, size, isNew)
-        // Only the first (large) reminder shows its photo on the home screen. The others show it when opened.
-        if (reminder.image.isBlank() || size != "big") return card
+        // Only the two large reminders show their photo on the home screen. The others show it when opened.
+        if (reminder.image.isBlank() || !size.startsWith("big")) return card
         val big = true
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             isClickable = true
             setOnClickListener { openReminder(reminder) }
-            background = if (big) rounded(if (isNew) Color.WHITE else dayColour(today()), null, 24f)
+            background = if (big) rounded(if (isNew) Color.WHITE else bigColour(size), null, 24f)
                 else rounded(SURFACE, LINE, 20f)
             setPadding(dp(10), dp(10), dp(10), 0)
         }
@@ -758,7 +767,7 @@ class MainActivity : Activity() {
 
     /** [isNew]: reminder 1 is new to Dad, so it turns white with a NEW badge until he opens it. */
     private fun buildCardRow(reminder: Reminder, size: String, isNew: Boolean = false): LinearLayout {
-        val big = size == "big"
+        val big = size.startsWith("big")
         val quiet = size == "quiet"
         val short = shortLine(reminder)
 
@@ -770,8 +779,8 @@ class MainActivity : Activity() {
             setOnClickListener { openReminder(reminder) }
             when {
                 big -> {
-                    // Reminder 1 wears the colour of the day, or white while it is new to him.
-                    background = rounded(if (isNew) Color.WHITE else dayColour(today()), null, 24f)
+                    // Reminder 1 wears the colour of the day (or white while it is new to him), reminder 2 its own colour.
+                    background = rounded(if (isNew) Color.WHITE else bigColour(size), null, 24f)
                     setPadding(dp(16), dp(16), dp(14), dp(16))
                 }
                 quiet -> {

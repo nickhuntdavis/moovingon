@@ -14,7 +14,7 @@ A home screen for Dad's Android phone that shows up to 7 reminders set by the fa
 ### 1. Baserow table (5 minutes)
 
 1. In Baserow, create a table with **Import a CSV file** and choose `baserow-import.csv` from this repo (it includes the `Image` column). Tick "First row is header".
-2. Baserow guesses column types on import and gets some wrong (date, single select, file). Change every column to **Single line text** (column arrow, Edit field). Otherwise adding reminders or photos fails with a 400 error. For repeating reminders, also add a column called **Repeat** (Single line text).
+2. Baserow guesses column types on import and gets some wrong (date, single select, file). Change every column to **Single line text** (column arrow, Edit field). Otherwise adding reminders or photos fails with a 400 error. To choose the day a reminder first shows, also add a column called **Show from** (Single line text).
 3. Note the table id (the number after `/table/` in the address bar).
 4. Create a database token (profile, then "Database tokens") with create, read and update rights on that table.
 
@@ -31,7 +31,7 @@ A home screen for Dad's Android phone that shows up to 7 reminders set by the fa
 | `DEVICE_KEY` | a different long password, typed once into Dad's phone |
 | `BASEROW_URL` | only if Baserow is self-hosted |
 | `FAMILY_PHONES` | optional: WhatsApp numbers so Dad can message whoever added a reminder, as `Name=+44 7700 900000, Name=...` (names as typed in "Your name") |
-| `TIME_ZONE` | optional: for repeating reminders, default `Europe/London` |
+| `TIME_ZONE` | optional: when a reminder's "Show from" day starts, default `Europe/London` |
 
 3. Deploy, open the site, sign in with the family password and add a reminder.
 
@@ -56,7 +56,7 @@ iPhones use the family web page instead.
 - With no signal it shows the last list it received. Completions are kept on the phone and sent when the connection returns.
 - To mark something done, Dad taps the reminder. A panel slides up with the full detail, **Not yet, keep it**, and a green button he must press and hold for 3 seconds. Letting go early cancels.
 - Dad can add his own: the dashed **+ Add** button in the dock (first place of the second row). He types or speaks it, then chooses **Put it at the top** or **Put it at the bottom**. It shows as added by Dad.
-- Up to 7 reminders show. Order sets size: number 1 is large, 2 to 4 medium, 5 to 7 small. Extra ones wait in a queue and appear when a slot frees up.
+- Up to 7 reminders show. Order sets size: numbers 1 and 2 are large (each in its own colour), 3 and 4 medium, 5 to 7 small. Extra ones wait in a queue and appear when a slot frees up.
 - **Settings panel on the phone:** hold any empty part of the home screen, including the date and clock (background photo, favourite apps, all apps, refresh reminders, connect reminders, default home app, phone settings).
 - The clock is the largest text on the screen, on the left. To its right: "Sunday afternoon" on one line (the day in colour), with the date under it.
 - Each day has its own colour, every week: Monday blue, Tuesday green, Wednesday yellow, Thursday pink, Friday orange, Saturday red, Sunday violet.

@@ -78,13 +78,13 @@ class MainActivity : Activity() {
     private lateinit var history: LinearLayout
     private lateinit var doneToday: LinearLayout
     private lateinit var later: LinearLayout
-    private lateinit var newRepeatButton: TextView
+    private lateinit var newDayButton: TextView
     private lateinit var summary: TextView
 
     private var items: List<Item> = emptyList()
     private var maxOnScreen = 7
     private var today = ""
-    private var newRepeat = ""
+    private var newShowFrom = ""
     /** Where a new reminder goes on Dad's screen: "top", "middle" or "bottom". */
     private var newPlace = "bottom"
     private val placeButtons = mutableMapOf<String, TextView>()
@@ -364,10 +364,11 @@ class MainActivity : Activity() {
             if (newPhoto != null) setNewPhoto(null) else pickPhoto(PICK_NEW_PHOTO)
         }
         box.addView(newPhotoButton, gap(box, 10))
-        newRepeatButton = button("Repeat: doesn't repeat", primary = false) {
-            chooseRepeat(newRepeat) { newRepeat = it; newRepeatButton.text = "Repeat: " + repeatText(it).lowercase(Locale.UK) }
+        box.addView(fieldLabel("When should he see it?"), gap(box, 16))
+        newDayButton = button("Now", primary = false) {
+            chooseDay(newShowFrom) { newShowFrom = it; newDayButton.text = if (it.isEmpty()) "Now" else "From " + dayText(it) }
         }
-        box.addView(newRepeatButton, gap(box, 10))
+        box.addView(newDayButton, gap(box, 6))
 
         // Top, middle or bottom of his screen: three buttons, the chosen one in amber.
         box.addView(fieldLabel("Where on his screen"), gap(box, 16))
@@ -454,7 +455,7 @@ class MainActivity : Activity() {
         if (words.isEmpty()) { say("Write what he should see first.", true); return }
         val detail = newDetail.text.toString().trim()
         val photo = newPhoto
-        val repeat = newRepeat
+        val showFrom = newShowFrom
         val place = newPlace
         val critical = newCritical
         val where = when {
@@ -463,12 +464,12 @@ class MainActivity : Activity() {
             place == "middle" -> "in the middle"
             else -> "at the bottom"
         }
-        act("Added $where.") { api ->
+        act("Added $where" + (if (showFrom.isEmpty()) "." else ". He sees it from ${dayText(showFrom)}.")) { api ->
             val image = if (photo == null) "" else api.upload(Base64.encodeToString(photo, Base64.NO_WRAP))
-            api.add(words, detail, image, settings.name, repeat, place, critical, if (critical) AGREEMENT else "")
+            api.add(words, detail, image, settings.name, showFrom, place, critical, if (critical) AGREEMENT else "")
             main.post {
                 newText.setText(""); newDetail.setText(""); setNewPhoto(null)
-                newRepeat = ""; newRepeatButton.text = "Repeat: doesn't repeat"
+                newShowFrom = ""; newDayButton.text = "Now"
                 setPlace("bottom"); setCritical(false); openAddForm(false)
             }
         }
@@ -543,11 +544,11 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
-        // On his screen: active and due now. Repeating ones that have not come round yet (or are done) wait below.
+        // On his screen: active, and its day (if one was chosen) has come. The others wait below for their day.
         val due = items.filter { it.status == "active" && it.due }
         // Mission critical ones always come first, as on his phone.
         val active = due.filter { it.isCritical } + due.filter { !it.isCritical }
-        val notNow = items.filter { it.status == "active" && !it.due }
+        val notNow = items.filter { it.status == "active" && !it.due }.sortedBy { it.showFrom }
         val past = items.filter { it.status != "active" }.sortedByDescending { it.completedAt }
 
         doneToday.removeAllViews()
@@ -567,13 +568,13 @@ class MainActivity : Activity() {
 
         later.removeAllViews()
         if (notNow.isNotEmpty()) {
-            later.addView(heading("Repeating, not showing now"))
-            later.addView(text("These come back on his screen by themselves at the time set.", 14f, SOFT).apply { setPadding(0, 0, 0, dp(10)) })
+            later.addView(heading("Waiting for their day"))
+            later.addView(text("These appear on his screen by themselves on the day chosen.", 14f, SOFT).apply { setPadding(0, 0, 0, dp(10)) })
             notNow.forEach { item -> later.addView(activeCard(item, -1, notNow), cardGap()) }
         }
 
         val shown = minOf(active.size, maxOnScreen)
-        summary.text = "$shown of $maxOnScreen in use. Order sets size: 1 is large, 2 to 4 medium, 5 to 7 small. " +
+        summary.text = "$shown of $maxOnScreen in use. Order sets size: 1 and 2 are large (each in its own colour), 3 and 4 medium, 5 to 7 small. " +
             "Use the arrows to reorder, or tap a reminder for more."
         onScreen.removeAllViews()
         if (active.isEmpty()) onScreen.addView(text("Nothing on his screen.", 15f, SOFT))
@@ -600,14 +601,14 @@ class MainActivity : Activity() {
     private fun cardGap() = LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(10) }
 
     /**
-     * A reminder card styled like the launcher's: the day colour for reminder 1, red for mission critical, dark for
+     * A reminder card styled like the launcher's: its own colour for each of reminders 1 and 2, red for mission critical, dark for
      * 2 to 7, outlined when not on screen. [up] and [down] add arrow buttons for quick reordering.
      */
     private fun card(
         item: Item, label: String, style: String, meta: String,
         up: (() -> Unit)? = null, down: (() -> Unit)? = null, onTap: () -> Unit,
     ): View {
-        val big = style == "big"
+        val big = style == "big" || style == "big2"
         val critical = style == "critical"
         val title = when { critical -> Color.WHITE; big -> AMBER_INK; style == "quiet" -> BODY; else -> INK }
         val sub = when { critical -> CRITICAL_SUB; big -> AMBER_SUB; else -> SOFT }
@@ -615,6 +616,7 @@ class MainActivity : Activity() {
             background = when (style) {
                 "critical" -> GradientDrawable().apply { setColor(CRITICAL); cornerRadius = dp(24).toFloat(); setStroke(dp(2), 0xFFFCA5A5.toInt()) }
                 "big" -> rounded(dayColour(), null, 24)
+                "big2" -> rounded(dayColour(3), null, 24)
                 "quiet" -> rounded(Color.TRANSPARENT, LINE, 18)
                 else -> rounded(CARD, LINE, 20)
             }
@@ -658,8 +660,12 @@ class MainActivity : Activity() {
         return box
     }
 
-    /** Reminder 1 takes today's colour, as on Dad's phone: Monday blue … Sunday violet. */
-    private fun dayColour(): Int = when (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)) {
+    /**
+     * As on Dad's phone: reminder 1 takes today's colour (Monday blue … Sunday violet), reminder 2 the colour of the
+     * day [ahead] = 3 days on, so the two large ones never look alike.
+     */
+    private fun dayColour(ahead: Int = 0): Int = when (java.util.Calendar.getInstance()
+        .apply { add(java.util.Calendar.DAY_OF_MONTH, ahead) }.get(java.util.Calendar.DAY_OF_WEEK)) {
         java.util.Calendar.MONDAY -> 0xFF60A5FA
         java.util.Calendar.TUESDAY -> 0xFF4ADE80
         java.util.Calendar.WEDNESDAY -> 0xFFFACC15
@@ -669,13 +675,13 @@ class MainActivity : Activity() {
         else -> 0xFFA78BFA
     }.toInt()
 
-    private fun sizeName(index: Int) = when (index) { 0 -> "large"; in 1..3 -> "medium"; else -> "small" }
+    private fun sizeName(index: Int) = when (index) { 0, 1 -> "large"; 2, 3 -> "medium"; else -> "small" }
 
-    /** [index] -1: a repeating reminder that is not on his screen right now. */
+    /** [index] -1: a reminder waiting for its day. */
     private fun activeCard(item: Item, index: Int, active: List<Item>): View {
         val onScreenNow = index in 0 until maxOnScreen
         val label = when {
-            index < 0 -> "Not showing now"
+            index < 0 -> "Waiting for " + dayText(item.showFrom)
             item.isCritical && onScreenNow -> "Mission critical · takes over his screen"
             onScreenNow -> "${index + 1} · ${sizeName(index)}"
             else -> "Waiting"
@@ -684,9 +690,10 @@ class MainActivity : Activity() {
             item.isCritical && onScreenNow -> "critical"
             !onScreenNow -> "quiet"
             index == 0 -> "big"
+            index == 1 -> "big2"
             else -> "normal"
         }
-        val meta = (if (item.repeat.isNotEmpty()) repeatStatus(item) + "\n" else "") +
+        val meta = (if (index < 0) "Shows on his screen from ${dayText(item.showFrom)}\n" else "") +
             "Added" + (if (item.addedBy.isNotEmpty()) " by ${item.addedBy}" else "") +
             (if (item.createdAt.isNotEmpty()) " on ${whenText(item.createdAt)}" else "")
         val up = if (index > 0) ({ swap(item, active[index - 1]) }) else null
@@ -722,10 +729,10 @@ class MainActivity : Activity() {
                 }
             }
         })
-        choices.add((if (item.repeat.isEmpty()) "Make it repeat" else "Change the repeat") to {
-            chooseRepeat(item.repeat) { rule ->
-                act(if (rule.isEmpty()) "It no longer repeats." else "Repeat saved.") {
-                    it.change(item.id, JSONObject().put("repeat", rule))
+        choices.add((if (index < 0) "Change the day" else "Show it from a later day…") to {
+            chooseDay(item.showFrom) { day ->
+                act(if (day.isEmpty()) "It is on his screen now." else "He sees it from ${dayText(day)}.") {
+                    it.change(item.id, JSONObject().put("showFrom", day))
                 }
             }
         })
@@ -749,45 +756,46 @@ class MainActivity : Activity() {
             .show()
     }
 
-    // ---------- Repeating reminders ----------
+    // ---------- The day a reminder first shows ----------
 
-    private val dayKeys = listOf("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-    private val dayNames = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+    private fun todayDate(): java.time.LocalDate =
+        try { java.time.LocalDate.parse(today) } catch (e: Exception) { java.time.LocalDate.now() }
 
-    /** "daily 08:00" -> "Every day from 08:00", "mon,thu" -> "Mondays and Thursdays". */
-    private fun repeatText(rule: String): String {
-        val parts = rule.trim().split(Regex("\\s+"))
-        if (rule.isBlank()) return "Doesn't repeat"
-        val days = if (parts[0] == "daily") "Every day" else {
-            val names = parts[0].split(",").mapNotNull { k -> dayKeys.indexOf(k).takeIf { it >= 0 }?.let { dayNames[it] + "s" } }
-            if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + " and " + names.last()
-        }
-        return days + (if (parts.size > 1) " from ${parts[1]}" else "")
-    }
-
-    /** The rule and whether Dad has done it: "Every day from 08:00 · Done today at 08:14". */
-    private fun repeatStatus(item: Item): String {
-        val state = when {
-            item.completedAt.isNotEmpty() && localDay(item.completedAt) == today -> "Done today at ${clock(item.completedAt)}"
-            item.due -> "Not done yet"
-            else -> "Back " + dueText(item.nextDue)
-        }
-        return "Repeats: ${repeatText(item.repeat)} · $state"
-    }
-
-    /** "2030-08-15 15:00" -> "today at 15:00", "tomorrow", "Thursday at 15:00". */
-    private fun dueText(local: String): String = try {
-        val (day, time) = local.split(" ")
+    /** "2030-08-15" -> "tomorrow (Thursday 15 August)" or "Friday 16 August". */
+    private fun dayText(day: String): String = try {
         val date = java.time.LocalDate.parse(day)
-        val days = java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(today), date)
-        val name = when (days) {
-            0L -> "today"
-            1L -> "tomorrow"
-            else -> date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.UK)
-        }
-        name + if (time != "00:00") " at $time" else ""
+        val name = date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK))
+        if (date == todayDate().plusDays(1)) "tomorrow ($name)" else name
     } catch (e: Exception) {
-        "later"
+        "a later day"
+    }
+
+    /** Now, one of the next 7 days, or any later day from a calendar. Gives "" for now, else "YYYY-MM-DD". */
+    private fun chooseDay(current: String, onChosen: (String) -> Unit) {
+        val start = todayDate()
+        val days = (1..7).map { start.plusDays(it.toLong()) }
+        val labels = listOf("Now") + days.mapIndexed { i, d ->
+            val name = d.format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.UK))
+            if (i == 0) "Tomorrow, $name" else name
+        } + "Another day…"
+        AlertDialog.Builder(this)
+            .setTitle("When should he see it?")
+            .setItems(labels.toTypedArray()) { _, which ->
+                when (which) {
+                    0 -> onChosen("")
+                    labels.size - 1 -> {
+                        val shown = try { java.time.LocalDate.parse(current) } catch (e: Exception) { start.plusDays(8) }
+                        android.app.DatePickerDialog(this, { _, y, m, d ->
+                            onChosen(java.time.LocalDate.of(y, m + 1, d).toString())
+                        }, shown.year, shown.monthValue - 1, shown.dayOfMonth).apply {
+                            datePicker.minDate = start.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                        }.show()
+                    }
+                    else -> onChosen(days[which - 1].toString())
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun localDay(iso: String): String = try {
@@ -802,64 +810,8 @@ class MainActivity : Activity() {
         ""
     }
 
-    /** Doesn't repeat / every day / certain days, then an optional time to show it from. */
-    private fun chooseRepeat(current: String, onChosen: (String) -> Unit) {
-        val options = arrayOf("Doesn't repeat", "Every day", "Certain days…")
-        AlertDialog.Builder(this)
-            .setTitle("Repeat")
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> onChosen("")
-                    1 -> chooseTime("daily", current, onChosen)
-                    2 -> {
-                        val picked = BooleanArray(7) { i -> current.split(" ")[0].split(",").contains(dayKeys[i]) }
-                        AlertDialog.Builder(this)
-                            .setTitle("Which days?")
-                            .setMultiChoiceItems(dayNames.toTypedArray(), picked) { _, i, on -> picked[i] = on }
-                            .setPositiveButton("Next") { _, _ ->
-                                val days = dayKeys.filterIndexed { i, _ -> picked[i] }
-                                if (days.isEmpty()) say("Tick at least one day.", true)
-                                else chooseTime(if (days.size == 7) "daily" else days.joinToString(","), current, onChosen)
-                            }
-                            .setNegativeButton("Cancel", null)
-                            .show()
-                    }
-                }
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun chooseTime(days: String, current: String, onChosen: (String) -> Unit) {
-        AlertDialog.Builder(this)
-            .setTitle("Show it from a set time?")
-            .setMessage("For example, tablets from 08:00. With any time, it shows from the start of the day.")
-            .setPositiveButton("Choose a time") { _, _ ->
-                val old = current.split(" ").getOrNull(1)?.split(":")
-                android.app.TimePickerDialog(this, { _, hour, minute ->
-                    onChosen(String.format(Locale.UK, "%s %02d:%02d", days, hour, minute))
-                }, old?.getOrNull(0)?.toIntOrNull() ?: 8, old?.getOrNull(1)?.toIntOrNull() ?: 0, true).show()
-            }
-            .setNegativeButton("Any time") { _, _ -> onChosen(days) }
-            .show()
-    }
-
-    /**
-     * A ticked-off time round of a repeating reminder is logged as its own row. Putting that back undoes the tick
-     * (the repeating one shows again, in its place) instead of making a second copy.
-     */
-    private fun putBack(item: Item) {
-        val repeating = items.firstOrNull {
-            it.status == "active" && it.repeat.isNotEmpty() && it.text == item.text && it.completedAt == item.completedAt
-        }
-        act("Back on the list.") { api ->
-            if (repeating == null) {
-                api.change(item.id, JSONObject().put("status", "active"))
-            } else {
-                api.change(repeating.id, JSONObject().put("status", "active").put("position", repeating.position))
-                api.change(item.id, JSONObject().put("status", "removed"))
-            }
-        }
+    private fun putBack(item: Item) = act("Back on the list.") { api ->
+        api.change(item.id, JSONObject().put("status", "active"))
     }
 
     private fun swap(a: Item, b: Item) = act("Moved.") { api ->

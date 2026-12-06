@@ -20,14 +20,14 @@ on purpose. Do not restore it.
 
 Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `Image` (a photo's web address), `Prominence`
 (`critical` for MISSION CRITICAL; otherwise `normal`, as order sets size; old rows may say `big` / `quiet`), `Position`, `Status` (`active` / `done` / `removed`), `Added by`,
-`Created at`, `Completed at`, `Repeat` (`daily`, `daily 08:00`, `mon,thu 15:00`, or empty). Baserow's CSV import may guess other types (it made `Completed at` a date
+`Created at`, `Completed at`, `Show from` (`YYYY-MM-DD`, or empty for now). Baserow's CSV import may guess other types (it made `Completed at` a date
 column), so the API clears a value with `null`, never `''`.
 
-Repeating reminders: a row with `Repeat` stays `active` for good. It reaches the phone only when its latest
-occurrence (UK time, `TIME_ZONE`, default Europe/London) has come round, not before the day it was created,
-and it has not been done since. Dad finishing one sets its `Completed at` and adds a separate `done` row
-(the history). The family page and app show "Done today" (what Dad finished today, with the time) and
-"Repeating, not showing now". "Put back" on a repeat's done row undoes that tick. Rows are read in pages of 200.
+Show from a chosen day: the family page and app ask "When should he see it?" (Now, one of the next 7 days, or
+another day). A row with `Show from` stays off the phone until that day comes (UK time, `TIME_ZONE`, default
+Europe/London), then stays until it is done. They list those under "Waiting for their day" and show "Done today"
+(what Dad finished today, with the time). Repeating reminders were removed on Nick's request (an old `Repeat`
+column is ignored). Rows are read in pages of 200.
 
 ## How the pieces talk
 
@@ -62,7 +62,8 @@ and it has not been done since. Dad finishing one sets its `Completed at` and ad
   `Store.seenTopId`) turns white with a NEW badge in the day colour until he opens it.
 - Marking done is never a single tap. It needs a confirmation step plus a 3-second press and hold. Letting go cancels.
 - Only the first 7 active reminders (by `Position`) reach the phone (`MAX_ON_SCREEN` in `api.js` and `Data.kt`). The rest wait in a queue.
-- Order sets size on the phone: reminder 1 is large (amber), 2 to 4 medium, 5 to 7 small.
+- Order sets size on the phone: reminders 1 and 2 are large, each in its own colour (1 the day colour, 2 the colour of
+  the day three days on, `bigColour`), 3 and 4 medium, 5 to 7 small. Both large ones show their photo.
 - The phone fetches on every resume (unlock, Home button) and every 60 seconds while visible. There is no push or background job.
 - Private reminders: Dad's add panel has "Only for me" (`Store.privateReminders`). Those never leave the phone (not
   sent, not in Baserow), show "Only you can see this" in the panel, and are lost if the app is uninstalled.
@@ -74,7 +75,7 @@ and it has not been done since. Dad finishing one sets its `Completed at` and ad
   empty; reminders, the search bar and the dock do not) for 3 seconds opens the Settings panel (`holdMillis`). There is no hidden clock hold any more.
 - Home screen order, most important first (Nick's call): the clock (largest text on screen, on the left), then to
   its right "Sunday afternoon" on one line at one size (only the day coloured; part of day is morning, afternoon,
-  evening or night) with the date under it, then reminder 1, reminders 2 to 4,
+  evening or night) with the date under it, then reminders 1 and 2, reminders 3 and 4,
   reminders 5 to 7, the search bar, then the app row at the very bottom (search stays above the apps).
 - The app works as a plain launcher before it is connected: no setup screen blocks it. The site address and
   device key are entered later from the Settings panel (Connect reminders). Nothing secret is compiled into the APK.
@@ -149,9 +150,9 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
 - The family app (`android/family/`) uses the launcher's dark design (same palette; amber for reminder 1 and main
   buttons, amber small capitals over sections, dark dialogs), built in code like the launcher. One screen: connect (site, name,
   family password; "Connected as ..." under the title), a "New reminder" button that opens the add form (words,
-  detail, photo, repeat, Top / Middle / Bottom, Mission critical…), the 7 on screen with size labels and ↑ ↓ arrows,
-  Done today, waiting, repeating, and History (folded away). Messages float in a bar at the bottom. It refreshes
-  every 60 seconds while open. Tap a reminder for move, edit, photo, repeat, mission critical, take off. Other apps can share a photo or text into it.
+  detail, photo, when he should see it, Top / Middle / Bottom, Mission critical…), the 7 on screen with size labels and ↑ ↓ arrows,
+  Done today, waiting, waiting for their day, and History (folded away). Messages float in a bar at the bottom. It refreshes
+  every 60 seconds while open. Tap a reminder for move, edit, photo, show from a later day, mission critical, take off. Other apps can share a photo or text into it.
   It is not on the design canvas.
 - Do not spend time on accessibility audits (WCAG, contrast, aria) unless Nick asks.
 

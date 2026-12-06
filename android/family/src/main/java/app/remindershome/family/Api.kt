@@ -18,14 +18,12 @@ data class Item(
     val addedBy: String,
     val createdAt: String,
     val completedAt: String,
-    /** "daily", "daily 08:00", "mon,thu 15:00", or "" when it does not repeat. */
-    val repeat: String = "",
+    /** The day it first shows on Dad's screen ("YYYY-MM-DD", UK), or "" for now. */
+    val showFrom: String = "",
     /** "critical" for mission critical; otherwise "normal" (order sets size). */
     val prominence: String = "normal",
-    /** Whether it is on Dad's screen now (repeating ones only when they have come round and are not done). */
+    /** Whether it is on Dad's screen's list now (false while it waits for its day). */
     val due: Boolean = true,
-    /** For a repeating one that is not showing: when it comes back, as "YYYY-MM-DD HH:MM" UK time. */
-    val nextDue: String = "",
 ) {
     val isCritical: Boolean get() = prominence == "critical"
 }
@@ -112,22 +110,22 @@ class Api(private val site: String, private val password: String) {
                 o.getInt("id"), o.optString("text"), o.optString("detail"), o.optString("image"),
                 o.optString("status", "active"), o.optDouble("position", 0.0), o.optString("addedBy"),
                 o.optString("createdAt"), o.optString("completedAt"),
-                o.optString("repeat"), o.optString("prominence", "normal"), o.optBoolean("due", true), o.optString("nextDue"),
+                o.optString("showFrom"), o.optString("prominence", "normal"), o.optBoolean("due", true),
             )
         }
         return Listing(items, json.optInt("maxOnScreen", 7), json.optString("today"))
     }
 
     /**
-     * [place]: "top", "middle" or "bottom" of Dad's screen. [critical]: mission critical, which the server only
+     * [showFrom]: the day it first shows ("YYYY-MM-DD"), or "" for now. [place]: "top", "middle" or "bottom" of Dad's screen. [critical]: mission critical, which the server only
      * accepts with the [agreement] sentence.
      */
     fun add(
-        text: String, detail: String, image: String, addedBy: String, repeat: String = "", place: String = "bottom",
+        text: String, detail: String, image: String, addedBy: String, showFrom: String = "", place: String = "bottom",
         critical: Boolean = false, agreement: String = "",
     ) {
         call("POST", "/reminders", JSONObject().put("text", text).put("detail", detail)
-            .put("image", image).put("addedBy", addedBy).put("repeat", repeat).put("place", place)
+            .put("image", image).put("addedBy", addedBy).put("showFrom", showFrom).put("place", place)
             .put("prominence", if (critical) "critical" else "normal").put("agreement", agreement))
     }
 

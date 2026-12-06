@@ -6,7 +6,7 @@
 //   BASEROW_URL       optional, defaults to https://api.baserow.io
 //   FAMILY_PASSWORD   password for the family page
 //   DEVICE_KEY        key typed once into the launcher on the phone
-//   TIME_ZONE         optional, defaults to Europe/London (when repeating reminders come round)
+//   TIME_ZONE         optional, defaults to Europe/London (when a reminder's "Show from" day has come)
 
 const crypto = require('crypto');
 
@@ -22,29 +22,9 @@ const STATUSES = ['active', 'done', 'removed'];
 const TIME_ZONE = process.env.TIME_ZONE || 'Europe/London';
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
-// ---- Repeating reminders ----
-// The Repeat column holds "daily", "daily 08:00" or "mon,thu 15:00" (days, then an optional time to show it from).
-// Empty means it does not repeat. A repeating reminder stays active; its Completed at is when Dad last did it.
-
-function parseRepeat(text) {
-  const [dayPart, timePart] = String(text || '').trim().toLowerCase().split(/\s+/);
-  if (!dayPart) return null;
-  const days = dayPart === 'daily'
-    ? [0, 1, 2, 3, 4, 5, 6]
-    : [...new Set(dayPart.split(',').map((d) => DAYS.indexOf(d.slice(0, 3))).filter((i) => i >= 0))].sort();
-  if (days.length === 0) return null;
-  const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(timePart || '') ? timePart : '00:00';
-  return { days, time };
-}
-
-// Tidies what the family sent into the stored form, or '' for "does not repeat".
-function cleanRepeat(text) {
-  if (!String(text || '').trim()) return '';
-  const rule = parseRepeat(text);
-  if (!rule) throw new Error('The repeat is not valid');
-  const days = rule.days.length === 7 ? 'daily' : rule.days.map((d) => DAYS[d]).join(',');
-  return rule.time === '00:00' ? days : `${days} ${rule.time}`;
-}
+// ---- Showing from a chosen day ----
+// The "Show from" column holds a day ('YYYY-MM-DD', UK time). The reminder waits off his screen until that day
+// comes, then stays until it is done. Empty means show it now.
 
 // A moment as UK wall-clock time: { day: 'YYYY-MM-DD', time: 'HH:MM', weekday: 0-6 }.
 function local(date) {
@@ -60,60 +40,31 @@ function local(date) {
   };
 }
 
-// The most recent time the reminder came round, as 'YYYY-MM-DD HH:MM' local, looking back a week.
-function lastOccurrence(rule, now) {
-  for (let back = 0; back <= 7; back++) {
-    const l = local(new Date(now.getTime() - back * 86400000));
-    if (!rule.days.includes(l.weekday) || (back === 0 && l.time < rule.time)) continue;
-    return `${l.day} ${rule.time}`;
-  }
-  return null;
+// Tidies the day the family chose: '' for "now" (also for today or a day already gone), else 'YYYY-MM-DD'.
+function cleanShowFrom(value, now = new Date()) {
+  const day = String(value || '').trim();
+  if (!day) return '';
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T12:00:00Z`)) &&
+    new Date(`${day}T12:00:00Z`).toISOString().slice(0, 10) === day;
+  if (!valid) throw new Error('The day to show it is not a valid date');
+  return day > local(now).day ? day : '';
 }
 
-// The next time it comes round, as 'YYYY-MM-DD HH:MM' local.
-function nextOccurrence(rule, now) {
-  for (let ahead = 0; ahead <= 7; ahead++) {
-    const l = local(new Date(now.getTime() + ahead * 86400000));
-    if (!rule.days.includes(l.weekday) || (ahead === 0 && l.time >= rule.time)) continue;
-    return `${l.day} ${rule.time}`;
-  }
-  return '';
-}
-
-// Whether Dad has done it since it last came round.
-function doneSince(r, occurrence) {
-  if (!r.completedAt) return false;
-  const at = new Date(r.completedAt);
-  if (Number.isNaN(at.getTime())) return false;
-  const l = local(at);
-  return `${l.day} ${l.time}` >= occurrence;
-}
-
-// Should it be on his screen now? One-off reminders: whenever active. Repeating: when due and not yet done.
+// Should it be on his screen now? When it is active and its day (if any) has come.
 function isDue(r, now) {
-  if (r.status !== 'active') return false;
-  const rule = parseRepeat(r.repeat);
-  if (!rule) return true;
-  const occurrence = lastOccurrence(rule, now);
-  if (!occurrence) return false;
-  // A time round before the day it was added does not count ("Thursdays", added on a Tuesday, waits for Thursday).
-  const created = new Date(r.createdAt);
-  if (!Number.isNaN(created.getTime()) && occurrence.slice(0, 10) < local(created).day) return false;
-  return !doneSince(r, occurrence);
+  return r.status === 'active' && (!r.showFrom || r.showFrom <= local(now).day);
 }
 
 // Baserow silently ignores a field the table does not have, so say plainly what is missing.
-function needsRepeatColumn(row) {
-  if (!('Repeat' in row)) {
-    throw new Error('Add a column called "Repeat" (single line text) to the Baserow table, then try again');
+function needsShowFromColumn(row) {
+  if (!('Show from' in row)) {
+    throw new Error('Add a column called "Show from" (single line text) to the Baserow table, then try again');
   }
 }
 
-// What the family sees: each reminder with whether it is showing now and when a repeating one comes back.
+// What the family sees: each reminder with whether it is on his screen's list now (or waiting for its day).
 function decorate(r, now) {
-  const rule = parseRepeat(r.repeat);
-  const due = isDue(r, now);
-  return { ...r, due, nextDue: rule && !due && r.status === 'active' ? nextOccurrence(rule, now) : '' };
+  return { ...r, due: isDue(r, now) };
 }
 
 const json = (statusCode, body) => ({
@@ -224,12 +175,12 @@ function fromRow(row) {
     addedBy: row['Added by'] || '',
     createdAt: row['Created at'] || '',
     completedAt: row['Completed at'] || '',
-    repeat: typeof row['Repeat'] === 'string' ? row['Repeat'].trim() : '',
+    showFrom: /^\d{4}-\d{2}-\d{2}$/.test(String(row['Show from'] || '').trim()) ? String(row['Show from']).trim() : '',
   };
 }
 
 async function listAll() {
-  // Every completion of a repeating reminder adds a row, so read all pages.
+  // The history grows for good, so read all pages.
   let results = [];
   for (let page = 1; page <= 50; page++) {
     const data = await baserow('GET', '', undefined, page);
@@ -345,26 +296,7 @@ exports.handler = async (event) => {
         // Only an active reminder can be completed, so a late retry from the
         // phone never overwrites a reminder the family has put back or removed.
         const completedAt = body.completedAt || new Date().toISOString();
-        const rule = parseRepeat(row.repeat);
-        if (row.status === 'active' && rule) {
-          // Repeating: it stays on the list and comes back next time. Each completion is logged as its own
-          // done row, so the family sees every day in History. A retry for the same time round does nothing.
-          const occurrence = lastOccurrence(rule, new Date());
-          if (occurrence && !doneSince(row, occurrence)) {
-            await baserow('PATCH', `${id}/`, { 'Completed at': completedAt });
-            await baserow('POST', '', {
-              Text: row.text,
-              Detail: row.detail,
-              Image: row.image,
-              Prominence: row.prominence,
-              Position: String(row.position),
-              Status: 'done',
-              'Added by': row.addedBy,
-              'Created at': row.createdAt || completedAt,
-              'Completed at': completedAt,
-            });
-          }
-        } else if (row.status === 'active') {
+        if (row.status === 'active') {
           await baserow('PATCH', `${id}/`, { Status: 'done', 'Completed at': completedAt });
         }
         return json(200, { ok: true });
@@ -392,7 +324,7 @@ exports.handler = async (event) => {
         const text = String(body.text || '').trim();
         if (!text) return json(400, { error: 'The reminder needs some text' });
         const all = await listAll();
-        const repeat = cleanRepeat(body.repeat);
+        const showFrom = cleanShowFrom(body.showFrom);
         const critical = body.prominence === 'critical';
         if (critical && !agreedCritical(body)) return json(400, { error: NEEDS_AGREEMENT });
         const fields = {
@@ -406,10 +338,10 @@ exports.handler = async (event) => {
           'Created at': new Date().toISOString(),
           'Completed at': null, // null, not '': Baserow may have made this a date column
         };
-        // Only send Repeat when it is used, so tables without the column keep working.
-        if (repeat) fields['Repeat'] = repeat;
+        // Only send Show from when it is used, so tables without the column keep working.
+        if (showFrom) fields['Show from'] = showFrom;
         const row = await baserow('POST', '', fields);
-        if (repeat) needsRepeatColumn(row);
+        if (showFrom) needsShowFromColumn(row);
         return json(200, { reminder: fromRow(row) });
       }
       const match = path.match(/^\/family\/reminders\/(\d+)$/);
@@ -429,7 +361,7 @@ exports.handler = async (event) => {
           }
           patch['Prominence'] = body.prominence;
         }
-        if (typeof body.repeat === 'string') patch['Repeat'] = cleanRepeat(body.repeat);
+        if (typeof body.showFrom === 'string') patch['Show from'] = cleanShowFrom(body.showFrom) || null;
         if (body.position !== undefined && !Number.isNaN(Number(body.position))) {
           patch['Position'] = String(Number(body.position));
         }
@@ -447,7 +379,7 @@ exports.handler = async (event) => {
         }
         if (Object.keys(patch).length === 0) return json(400, { error: 'Nothing to change' });
         const row = await baserow('PATCH', `${match[1]}/`, patch);
-        if ('Repeat' in patch) needsRepeatColumn(row);
+        if (patch['Show from']) needsShowFromColumn(row);
         return json(200, { reminder: fromRow(row) });
       }
       return json(404, { error: 'Not found' });
@@ -455,10 +387,10 @@ exports.handler = async (event) => {
 
     return json(404, { error: 'Not found' });
   } catch (err) {
-    const userError = /^The photo|^Photo upload gave|^The repeat|^Add a column/.test(err.message);
+    const userError = /^The photo|^Photo upload gave|^The day to show|^Add a column/.test(err.message);
     return json(userError ? 400 : 502, { error: err.message });
   }
 };
 
 // For tests only.
-exports._test = { agreedCritical, positionFor, phoneFor, parseRepeat, cleanRepeat, isDue, lastOccurrence, nextOccurrence, local };
+exports._test = { agreedCritical, positionFor, phoneFor, cleanShowFrom, isDue, local };
