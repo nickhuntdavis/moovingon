@@ -30,8 +30,14 @@ data class Reminder(
     val showFrom: String = "",
 )
 
-/** A reminder Dad typed himself, waiting to be sent. [top]: he chose to put it at the top of the list. */
-data class NewReminder(val text: String, val top: Boolean, val createdAt: String)
+/**
+ * A reminder Dad typed himself, waiting to be sent. [top]: he chose to put it at the top of the list. [showFrom]: the
+ * day he wants to see it from ("YYYY-MM-DD"), or "" for now.
+ */
+data class NewReminder(val text: String, val top: Boolean, val createdAt: String, val showFrom: String = "") {
+    /** Whether its day has come (always, if he did not choose one). */
+    val isDue: Boolean get() = showFrom.isEmpty() || showFrom <= java.time.LocalDate.now().toString()
+}
 
 /** Everything kept on the phone: connection settings, the last list, and unsent completions. */
 class Store(context: Context) {
@@ -163,12 +169,14 @@ class Store(context: Context) {
             val array = JSONArray(prefs.getString("pendingAdds", "[]") ?: "[]")
             return (0 until array.length()).map {
                 val o = array.getJSONObject(it)
-                NewReminder(o.getString("text"), o.optBoolean("top"), o.getString("createdAt"))
+                NewReminder(o.getString("text"), o.optBoolean("top"), o.getString("createdAt"), o.optString("showFrom"))
             }
         }
         set(value) {
             val array = JSONArray()
-            value.forEach { array.put(JSONObject().put("text", it.text).put("top", it.top).put("createdAt", it.createdAt)) }
+            value.forEach {
+                array.put(JSONObject().put("text", it.text).put("top", it.top).put("createdAt", it.createdAt).put("showFrom", it.showFrom))
+            }
             prefs.edit().putString("pendingAdds", array.toString()).apply()
         }
 
@@ -181,18 +189,20 @@ class Store(context: Context) {
             val array = JSONArray(prefs.getString("private", "[]") ?: "[]")
             return (0 until array.length()).map {
                 val o = array.getJSONObject(it)
-                NewReminder(o.getString("text"), o.optBoolean("top"), o.getString("createdAt"))
+                NewReminder(o.getString("text"), o.optBoolean("top"), o.getString("createdAt"), o.optString("showFrom"))
             }
         }
         set(value) {
             val array = JSONArray()
-            value.forEach { array.put(JSONObject().put("text", it.text).put("top", it.top).put("createdAt", it.createdAt)) }
+            value.forEach {
+                array.put(JSONObject().put("text", it.text).put("top", it.top).put("createdAt", it.createdAt).put("showFrom", it.showFrom))
+            }
             prefs.edit().putString("private", array.toString()).apply()
         }
 
     @Synchronized
-    fun addPrivate(text: String, top: Boolean) {
-        privateReminders = privateReminders + NewReminder(text, top, Instant.now().toString())
+    fun addPrivate(text: String, top: Boolean, showFrom: String = "") {
+        privateReminders = privateReminders + NewReminder(text, top, Instant.now().toString(), showFrom)
     }
 
     @Synchronized
@@ -201,8 +211,8 @@ class Store(context: Context) {
     }
 
     @Synchronized
-    fun addPendingAdd(text: String, top: Boolean) {
-        pendingAdds = pendingAdds + NewReminder(text, top, Instant.now().toString())
+    fun addPendingAdd(text: String, top: Boolean, showFrom: String = "") {
+        pendingAdds = pendingAdds + NewReminder(text, top, Instant.now().toString(), showFrom)
     }
 
     @Synchronized
@@ -216,11 +226,12 @@ class Store(context: Context) {
      */
     fun visible(): List<Reminder> {
         val done = pending.keys
-        // His own: ones on their way to the server, and private ones that never leave the phone.
-        val mine = (pendingAdds.mapIndexed { i, n -> n to Reminder(-(i + 1), n.text, "", "normal", "Dad", n.createdAt) } +
+        // His own: ones on their way to the server, and private ones that never leave the phone. Ones for a later
+        // day wait off the screen until that day.
+        val mine = (pendingAdds.mapIndexed { i, n -> n to Reminder(-(i + 1), n.text, "", "normal", "Dad", n.createdAt, showFrom = n.showFrom) } +
             privateReminders.mapIndexed { i, n ->
-                n to Reminder(-(1000 + i), n.text, "", "normal", "Dad", n.createdAt, onlyMe = true)
-            }).sortedBy { it.first.createdAt }
+                n to Reminder(-(1000 + i), n.text, "", "normal", "Dad", n.createdAt, onlyMe = true, showFrom = n.showFrom)
+            }).filter { it.first.isDue }.sortedBy { it.first.createdAt }
         val top = mine.filter { it.first.top }.map { it.second }.reversed()
         val bottom = mine.filter { !it.first.top }.map { it.second }
         val list = top + cached.filter { it.id !in done } + bottom
@@ -273,7 +284,7 @@ object Api {
         try {
             connection.doOutput = true
             val body = JSONObject().put("text", reminder.text).put("top", reminder.top)
-                .put("createdAt", reminder.createdAt).toString()
+                .put("createdAt", reminder.createdAt).put("showFrom", reminder.showFrom).toString()
             connection.outputStream.use { it.write(body.toByteArray()) }
             return connection.responseCode == 200
         } finally {

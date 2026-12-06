@@ -276,7 +276,11 @@ exports.handler = async (event) => {
         const position = body.top && active.length
           ? Math.min(...active.map((r) => r.position)) - 1
           : nextPosition(all);
-        const row = await baserow('POST', '', {
+        // The day he chose to see it, if any. A bad or missing one just shows it now: the phone keeps retrying
+        // until the server takes it, so this must never refuse.
+        let showFrom = '';
+        try { showFrom = cleanShowFrom(body.showFrom); } catch (e) { showFrom = ''; }
+        const fields = {
           Text: text,
           Detail: String(body.detail || '').trim(),
           Image: '',
@@ -286,7 +290,9 @@ exports.handler = async (event) => {
           'Added by': 'Dad',
           'Created at': body.createdAt || new Date().toISOString(),
           'Completed at': null,
-        });
+        };
+        if (showFrom) fields['Show from'] = showFrom;
+        const row = await baserow('POST', '', fields);
         return json(200, { ok: true, id: fromRow(row).id });
       }
       if (method === 'POST' && path === '/device/complete') {

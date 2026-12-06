@@ -31,7 +31,8 @@ column is ignored). Rows are read in pages of 200.
 
 ## How the pieces talk
 
-- Phone: `GET /api/device/reminders`, `POST /api/device/reminders` (Dad's own: `text`, `top`, `createdAt`; added by "Dad";
+- Phone: `GET /api/device/reminders`, `POST /api/device/reminders` (Dad's own: `text`, `top`, `createdAt`, optional `showFrom`; added by "Dad";
+  a bad `showFrom` is dropped, never refused, as the phone retries until accepted;
   a repeat of the same text by Dad within 24 hours is ignored, so retries never double up) and `POST /api/device/complete`, header `X-Device-Key`.
 - New family reminders take `place`: `top` (becomes reminder 1), `middle` (middle of what is on his screen now) or
   `bottom` (default, after everything). The family page and app ask "Where on his screen" when adding.
@@ -69,6 +70,8 @@ column is ignored). Rows are read in pages of 200.
 - Order sets size on the phone: reminders 1 and 2 are large, each in its own colour (1 the day colour, 2 the colour of
   the day three days on, `bigColour`), 3 and 4 medium, 5 to 7 small. Both large ones show their photo.
 - The phone fetches on every resume (unlock, Home button) and every 60 seconds while visible. There is no push or background job.
+- Dad's add panel asks "When do you want to see it?": Now, Tomorrow or "Pick a day…" (`NewReminder.showFrom`). One for a
+  later day waits off his screen until that day, private ones included (`Store.visible`).
 - Private reminders: Dad's add panel has "Only for me" (`Store.privateReminders`). Those never leave the phone (not
   sent, not in Baserow), show "Only you can see this" in the panel, and are lost if the app is uninstalled.
 - Offline: the phone shows the last list. Completions and Dad's own new reminders (`Store.pendingAdds`, shown at once

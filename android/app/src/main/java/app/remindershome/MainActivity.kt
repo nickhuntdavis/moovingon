@@ -1227,6 +1227,71 @@ class MainActivity : Activity() {
         }
         panel.addView(words, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        // When he wants to see it: now, tomorrow, or a day he picks. Until then it waits off his screen.
+        var showFrom = ""
+        val tomorrow = LocalDate.now().plusDays(1)
+        val dayName = { day: String ->
+            val date = LocalDate.parse(day)
+            val name = date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK))
+            if (date == tomorrow) "tomorrow ($name)" else name
+        }
+        panel.addView(TextView(this).apply {
+            text = "When do you want to see it?"
+            textSize = 14f
+            typeface = medium
+            setTextColor(TEXT)
+            setPadding(0, dp(12), 0, dp(8))
+        })
+        val whenNote = TextView(this).apply {
+            textSize = 13f
+            setTextColor(AMBER)
+            setPadding(0, dp(8), 0, 0)
+            visibility = View.GONE
+        }
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val chipViews = mutableListOf<TextView>()
+        fun showWhen(pickLabel: String = "Pick a day…") {
+            val chosen = when { showFrom.isEmpty() -> 0; showFrom == tomorrow.toString() -> 1; else -> 2 }
+            chipViews.forEachIndexed { i, chip ->
+                chip.setTextColor(if (i == chosen) AMBER_INK else TEXT)
+                chip.background = if (i == chosen) rounded(AMBER, null, 13f) else rounded(TILE, LINE, 13f)
+            }
+            chipViews[2].text = if (chosen == 2) pickLabel else "Pick a day…"
+            whenNote.text = if (showFrom.isEmpty()) "" else "It will show on your screen from ${dayName(showFrom)}."
+            whenNote.visibility = if (showFrom.isEmpty()) View.GONE else View.VISIBLE
+        }
+        listOf("Now", "Tomorrow", "Pick a day…").forEachIndexed { i, label ->
+            val chip = TextView(this).apply {
+                text = label
+                textSize = 14f
+                typeface = medium
+                gravity = Gravity.CENTER
+                maxLines = 1
+                isClickable = true
+                setOnClickListener {
+                    when (i) {
+                        0 -> { showFrom = ""; showWhen() }
+                        1 -> { showFrom = tomorrow.toString(); showWhen() }
+                        else -> {
+                            val start = if (showFrom.isEmpty()) tomorrow.plusDays(1) else LocalDate.parse(showFrom)
+                            android.app.DatePickerDialog(this@MainActivity, { _, y, m, d ->
+                                val date = LocalDate.of(y, m + 1, d)
+                                showFrom = date.toString()
+                                showWhen(date.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK)))
+                            }, start.year, start.monthValue - 1, start.dayOfMonth).apply {
+                                datePicker.minDate = tomorrow.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                            }.show()
+                        }
+                    }
+                }
+            }
+            chipViews.add(chip)
+            chips.addView(chip, LinearLayout.LayoutParams(0, dp(40), 1f).also { if (i > 0) it.leftMargin = dp(8) })
+        }
+        showWhen()
+        panel.addView(chips)
+        panel.addView(whenNote)
+
         // "Only for me": kept on this phone only, so the family never sees it.
         var onlyMe = false
         val tickBox = ImageView(this).apply {
@@ -1269,11 +1334,12 @@ class MainActivity : Activity() {
                 title.text = "Write something first"
                 return
             }
-            if (onlyMe) store.addPrivate(text, top) else store.addPendingAdd(text, top)
+            if (onlyMe) store.addPrivate(text, top, showFrom) else store.addPendingAdd(text, top, showFrom)
             dialog.dismiss()
             render(force = true)
             if (!onlyMe) sync()
-            Toast.makeText(this, if (onlyMe) "Added, just for you: $text" else "Added: $text", Toast.LENGTH_LONG).show()
+            val later = if (showFrom.isEmpty()) "" else " It will show from ${dayName(showFrom)}."
+            Toast.makeText(this, (if (onlyMe) "Added, just for you: $text." else "Added: $text.") + later, Toast.LENGTH_LONG).show()
         }
         fun bigButton(label: String, fill: Int, ink: Int, action: () -> Unit) = TextView(this).apply {
             text = label
