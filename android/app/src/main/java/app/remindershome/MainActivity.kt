@@ -56,6 +56,9 @@ private const val AMBER = 0xFFF6C445.toInt()
 private const val AMBER_INK = 0xFF1A1405.toInt()
 private const val AMBER_SUB = 0xB30D0E11.toInt()  // card subtitle on reminder 1, over the day colour
 private const val WHATSAPP = 0xFF25D366.toInt()
+private const val CRITICAL = 0xFFDC2626.toInt()
+private const val CRITICAL_EDGE = 0xFFFCA5A5.toInt()
+private const val CRITICAL_SUB = 0xFFFFE4E6.toInt()
 private const val GREEN = 0xFF34D399.toInt()
 
 private const val REFRESH_MILLIS = 60_000L
@@ -500,7 +503,8 @@ class MainActivity : Activity() {
         val signature0 = reminders.joinToString("|") {
             "${it.id}:${it.text}:${it.detail}:${it.prominence}:${it.addedBy}:${it.createdAt}:${it.image}"
         }
-        val signature = signature0 + "|" + today()
+        val newTop = newTopId(reminders)
+        val signature = signature0 + "|" + today() + "|" + newTop
         if (force || signature != shownSignature) {
             shownSignature = signature
             list.removeAllViews()
@@ -527,14 +531,113 @@ class MainActivity : Activity() {
                 val params = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 )
-                params.bottomMargin = dp(6)
-                val card = buildCard(reminder, sizeFor(index))
+                params.bottomMargin = dp(if (reminder.prominence == "critical") 12 else 6)
+                val card = when {
+                    reminder.prominence == "critical" -> buildCritical(reminder, takeOver = index == 0)
+                    else -> buildCard(reminder, sizeFor(index), isNew = reminder.id == newTop)
+                }
                 cardViews[reminder.id] = card
                 list.addView(card, params)
             }
         }
         updateStatus()
         showOffNew()
+    }
+
+    /**
+     * The id of reminder 1 if it is new to Dad (the family put a different one at the top since he last opened
+     * reminder 1), otherwise 0. The first list ever shown counts as seen.
+     */
+    private fun newTopId(reminders: List<Reminder>): Int {
+        val top = reminders.firstOrNull { it.prominence != "critical" } ?: return 0
+        if (reminders.indexOf(top) != reminders.count { it.prominence == "critical" }) return 0
+        if (top.id <= 0 || top.onlyMe || top.addedBy.equals("Dad", ignoreCase = true)) return 0
+        val seen = store.seenTopId
+        if (seen == null) { if (store.lastSync > 0L) store.seenTopId = top.id; return 0 }
+        return if (seen == top.id) 0 else top.id
+    }
+
+    /**
+     * MISSION CRITICAL: bright red, glowing, and (for the first one) about three quarters of the reminder area.
+     */
+    private fun buildCritical(reminder: Reminder, takeOver: Boolean): View {
+        val frame = FrameLayout(this).apply {
+            clipChildren = false
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+        }
+        val glow = View(this).apply {
+            background = GradientDrawable().apply { setColor(0x99EF4444.toInt()); cornerRadius = dpf(30f) }
+        }
+        frame.addView(glow, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(CRITICAL); cornerRadius = dpf(26f); setStroke(dp(3), CRITICAL_EDGE)
+            }
+            setPadding(dp(22), dp(20), dp(22), dp(20))
+            isClickable = true
+            setOnClickListener { openReminder(reminder) }
+        }
+        card.addView(TextView(this).apply {
+            text = "●  MISSION CRITICAL"
+            textSize = 13f
+            typeface = Typeface.create(medium, Typeface.BOLD)
+            letterSpacing = 0.16f
+            setTextColor(CRITICAL_SUB)
+        })
+        card.addView(TextView(this).apply {
+            text = reminder.text
+            textSize = if (takeOver) 32f else 22f
+            typeface = Typeface.create(medium, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setLineSpacing(0f, 1.05f)
+            setPadding(0, dp(12), 0, 0)
+        })
+        if (reminder.detail.isNotBlank()) card.addView(TextView(this).apply {
+            text = if (takeOver) reminder.detail.trim() else shortLine(reminder)
+            textSize = if (takeOver) 17f else 14f
+            setTextColor(CRITICAL_SUB)
+            setLineSpacing(0f, 1.3f)
+            maxLines = if (takeOver) 8 else 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, dp(10), 0, 0)
+        })
+        if (takeOver) {
+            card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+            card.addView(TextView(this).apply {
+                text = "Tap to open"
+                textSize = 14f
+                typeface = medium
+                setTextColor(Color.WHITE)
+                alpha = 0.85f
+            })
+        }
+        frame.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (takeOver) {
+            // Almost the whole reminder area, leaving a glimpse of what comes next.
+            frame.minimumHeight = (scroll.height * 0.74f).toInt().coerceAtLeast(dp(320))
+            scroll.post {
+                val wanted = (scroll.height * 0.74f).toInt().coerceAtLeast(dp(320))
+                if (frame.minimumHeight != wanted) { frame.minimumHeight = wanted; frame.requestLayout() }
+            }
+        }
+        // The glow breathes, on and on, while it is on screen.
+        val pulse = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 800L
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener {
+                val v = it.animatedValue as Float
+                glow.alpha = 0.35f + 0.65f * v
+                glow.scaleX = 1f + 0.025f * v
+                glow.scaleY = 1f + 0.04f * v
+            }
+        }
+        frame.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = pulse.start()
+            override fun onViewDetachedFromWindow(v: View) = pulse.cancel()
+        })
+        return frame
     }
 
     private fun today() = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
@@ -631,8 +734,8 @@ class MainActivity : Activity() {
         else -> "quiet"
     }
 
-    private fun buildCard(reminder: Reminder, size: String): View {
-        val card = buildCardRow(reminder, size)
+    private fun buildCard(reminder: Reminder, size: String, isNew: Boolean = false): View {
+        val card = buildCardRow(reminder, size, isNew)
         // Only the first (large) reminder shows its photo on the home screen. The others show it when opened.
         if (reminder.image.isBlank() || size != "big") return card
         val big = true
@@ -640,7 +743,8 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             isClickable = true
             setOnClickListener { openReminder(reminder) }
-            background = if (big) rounded(dayColour(today()), null, 24f) else rounded(SURFACE, LINE, 20f)
+            background = if (big) rounded(if (isNew) Color.WHITE else dayColour(today()), null, 24f)
+                else rounded(SURFACE, LINE, 20f)
             setPadding(dp(10), dp(10), dp(10), 0)
         }
         column.addView(photoView(reminder.image, if (big) 18f else 14f),
@@ -652,7 +756,8 @@ class MainActivity : Activity() {
         return column
     }
 
-    private fun buildCardRow(reminder: Reminder, size: String): LinearLayout {
+    /** [isNew]: reminder 1 is new to Dad, so it turns white with a NEW badge until he opens it. */
+    private fun buildCardRow(reminder: Reminder, size: String, isNew: Boolean = false): LinearLayout {
         val big = size == "big"
         val quiet = size == "quiet"
         val short = shortLine(reminder)
@@ -665,8 +770,8 @@ class MainActivity : Activity() {
             setOnClickListener { openReminder(reminder) }
             when {
                 big -> {
-                    // Reminder 1 wears the colour of the day.
-                    background = rounded(dayColour(today()), null, 24f)
+                    // Reminder 1 wears the colour of the day, or white while it is new to him.
+                    background = rounded(if (isNew) Color.WHITE else dayColour(today()), null, 24f)
                     setPadding(dp(16), dp(16), dp(14), dp(16))
                 }
                 quiet -> {
@@ -681,6 +786,17 @@ class MainActivity : Activity() {
         }
 
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (big && isNew) words.addView(TextView(this).apply {
+            text = "NEW"
+            textSize = 11f
+            typeface = Typeface.create(medium, Typeface.BOLD)
+            letterSpacing = 0.12f
+            setTextColor(AMBER_INK)
+            background = rounded(dayColour(today()), null, 6f)
+            setPadding(dp(7), dp(2), dp(7), dp(2))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).also {
+            it.bottomMargin = dp(6)
+        })
         words.addView(TextView(this).apply {
             text = reminder.text
             when {
@@ -741,6 +857,11 @@ class MainActivity : Activity() {
 
     private fun openReminder(reminder: Reminder) {
         if (sheet?.isShowing == true) return
+        // Opening reminder 1 means he has noticed it: it goes back to the colour of the day.
+        if (reminder.prominence != "critical" && reminder.id > 0 &&
+            store.visible().firstOrNull { it.prominence != "critical" }?.id == reminder.id) {
+            store.seenTopId = reminder.id
+        }
         val dialog = Dialog(this)
         dialog.setCanceledOnTouchOutside(true)
         dialog.setCancelable(true)
@@ -770,11 +891,11 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         labelRow.addView(TextView(this).apply {
-            text = "REMINDER"
+            text = if (reminder.prominence == "critical") "MISSION CRITICAL" else "REMINDER"
             textSize = 12f
             typeface = medium
             letterSpacing = 0.12f
-            setTextColor(AMBER)
+            setTextColor(if (reminder.prominence == "critical") 0xFFF87171.toInt() else AMBER)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (reminder.phone.isNotBlank() && !reminder.onlyMe && !reminder.addedBy.equals("Dad", ignoreCase = true)) {
             labelRow.addView(whatsappButton(reminder), LinearLayout.LayoutParams(dp(36), dp(36)))

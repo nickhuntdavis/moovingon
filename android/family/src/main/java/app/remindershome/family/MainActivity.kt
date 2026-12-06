@@ -16,7 +16,9 @@ import android.util.Base64
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -47,6 +49,10 @@ class MainActivity : Activity() {
         private const val AMBER_SUB = 0xB30D0E11.toInt()   // soft dark text on reminder 1 (any day colour)
         private const val GO = 0xFF34D399.toInt()         // done, success
         private const val STOP = 0xFFF87171.toInt()
+        private const val CRITICAL = 0xFFDC2626.toInt()     // mission critical
+        private const val CRITICAL_SUB = 0xFFFFE4E6.toInt()
+        private const val AGREEMENT = "this is mission critical and more important than anything else by far"
+        private const val REFRESH_MILLIS = 60_000L
         private const val PICK_NEW_PHOTO = 1
         private const val PICK_PHOTO_FOR = 2
         private const val HISTORY_SHOWN = 30
@@ -57,6 +63,10 @@ class MainActivity : Activity() {
     private lateinit var settings: Settings
 
     private lateinit var message: TextView
+    private lateinit var whoLine: TextView
+    private lateinit var newButton: TextView
+    private lateinit var addForm: LinearLayout
+    private lateinit var criticalButton: TextView
     private lateinit var connectBox: LinearLayout
     private lateinit var listBox: LinearLayout
     private lateinit var newText: EditText
@@ -81,6 +91,15 @@ class MainActivity : Activity() {
     private var newPhoto: ByteArray? = null
     private var photoFor: Item? = null
     private var busy = false
+    private var newCritical = false
+    private var historyOpen = false
+    private val hideMessage = Runnable { message.visibility = View.GONE }
+    private val refresh = object : Runnable {
+        override fun run() {
+            if (!busy) load(quiet = true)
+            main.postDelayed(this, REFRESH_MILLIS)
+        }
+    }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
@@ -96,26 +115,29 @@ class MainActivity : Activity() {
         val titles = vertical()
         titles.addView(eyebrow("Family"))
         titles.addView(text("Dad's reminders", 28f, INK, bold = true).apply { letterSpacing = -0.01f })
+        whoLine = text("", 13f, SOFT).apply { setPadding(0, dp(4), 0, 0) }
+        titles.addView(whoLine)
         top.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(link("Refresh") { load() })
         top.addView(link("Settings") { showConnect(!connectBox.isShown) })
         column.addView(top)
 
-        message = text("", 15f, GO).apply { visibility = View.GONE; setPadding(0, dp(8), 0, 0) }
-        column.addView(message)
-
         connectBox = buildConnect()
         column.addView(connectBox)
 
+        // Most used first: add a reminder, see his screen, see what he has done. The rest below.
         listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        doneToday = vertical()
-        listBox.addView(doneToday)
-        listBox.addView(buildAddForm())
+        newButton = button("+  New reminder", primary = true) { openAddForm(true) }
+        listBox.addView(newButton, gap(listBox, 18))
+        addForm = buildAddForm()
+        listBox.addView(addForm, gap(listBox, 18))
         listBox.addView(heading("On his screen now"))
         summary = text("", 14f, SOFT).apply { setPadding(0, 0, 0, dp(10)) }
         listBox.addView(summary)
         onScreen = vertical()
         listBox.addView(onScreen)
+        doneToday = vertical()
+        listBox.addView(doneToday)
         waiting = vertical()
         listBox.addView(waiting)
         later = vertical()
@@ -124,12 +146,27 @@ class MainActivity : Activity() {
         listBox.addView(history)
         column.addView(listBox)
 
-        setContentView(ScrollView(this).apply {
+        // Messages float at the bottom of the screen, so they are seen wherever you have scrolled to.
+        val root = FrameLayout(this).apply {
             fitsSystemWindows = true
             setBackgroundColor(BG)
+        }
+        root.addView(ScrollView(this).apply {
             overScrollMode = View.OVER_SCROLL_NEVER
             addView(column)
         })
+        message = text("", 15f, INK, bold = true).apply {
+            visibility = View.GONE
+            setPadding(dp(18), dp(14), dp(18), dp(14))
+            elevation = dp(8).toFloat()
+            setOnClickListener { visibility = View.GONE }
+        }
+        root.addView(message, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+            setMargins(dp(16), 0, dp(16), dp(20))
+        })
+        setContentView(root)
+        openAddForm(false)
+        updateWho()
         showConnect(!settings.isConnected)
         handleShare(intent)
     }
@@ -142,6 +179,27 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (settings.isConnected) load()
+        // Keeps "Done today" and his screen up to date while the app is open.
+        main.removeCallbacks(refresh)
+        main.postDelayed(refresh, REFRESH_MILLIS)
+    }
+
+    override fun onPause() {
+        main.removeCallbacks(refresh)
+        super.onPause()
+    }
+
+    private fun updateWho() {
+        whoLine.text = if (settings.isConnected)
+            "Connected as ${settings.name.ifEmpty { "family" }} · ${settings.site.removePrefix("https://")}"
+        else "Not connected yet"
+    }
+
+    /** The add form is folded away behind "New reminder" until it is needed. */
+    private fun openAddForm(open: Boolean) {
+        addForm.visibility = if (open) View.VISIBLE else View.GONE
+        newButton.visibility = if (open) View.GONE else View.VISIBLE
+        if (open) newText.requestFocus()
     }
 
     override fun onDestroy() {
@@ -206,15 +264,19 @@ class MainActivity : Activity() {
 
     private fun gap(view: View, top: Int) = LinearLayout.LayoutParams(-1, -2).also { it.topMargin = dp(top) }
 
+    /** Shows a message in the bar at the bottom. Finished messages fade after a few seconds; errors stay. */
     private fun say(value: String, error: Boolean = false) {
+        main.removeCallbacks(hideMessage)
         message.text = value
-        message.setTextColor(if (error) STOP else GO)
+        message.setTextColor(if (error) STOP else INK)
+        message.background = rounded(if (error) 0xFF3A1D20.toInt() else 0xFF1F2A25.toInt(), if (error) STOP else GO, 16)
         message.visibility = if (value.isEmpty()) View.GONE else View.VISIBLE
+        if (value.isNotEmpty() && !error && !value.endsWith("…")) main.postDelayed(hideMessage, 3500)
     }
 
     /** Runs [task] off the main thread, then reloads the list and shows [done] (or the error). */
     private fun act(done: String, task: (Api) -> Unit) {
-        if (busy) return
+        if (busy) { say("Still saving, one moment…"); return }
         busy = true
         say("Saving…")
         val api = Api(settings.site, settings.password)
@@ -257,6 +319,7 @@ class MainActivity : Activity() {
                     if (error != null) { say(error, true); return@post }
                     settings.site = address; settings.name = who; settings.password = secret
                     say("Connected.")
+                    updateWho()
                     showConnect(false)
                     load(quiet = true)
                 }
@@ -278,14 +341,18 @@ class MainActivity : Activity() {
             background = rounded(CARD, LINE, 24)
             setPadding(dp(18), dp(16), dp(18), dp(18))
         }
-        box.addView(eyebrow("New reminder"))
-        box.addView(text("What should Dad see?", 22f, INK, bold = true).apply { setPadding(0, dp(6), 0, 0) })
-        newText = field("What should he see? e.g. Take your tablets")
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        header.addView(eyebrow("New reminder"), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(link("Cancel") { openAddForm(false) })
+        box.addView(header)
+        box.addView(text("What should Dad see?", 22f, INK, bold = true).apply { setPadding(0, dp(2), 0, 0) })
+        newText = field("e.g. Take your tablets")
         box.addView(newText, gap(box, 12))
-        newDetail = field("More detail (optional). The first line shows on his card.",
+        box.addView(fieldLabel("More detail (optional: the first line shows on his card)"), gap(box, 12))
+        newDetail = field("e.g. They are in the blue box by the kettle",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
         newDetail.minLines = 2
-        box.addView(newDetail, gap(box, 10))
+        box.addView(newDetail, gap(box, 6))
         newPreview = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = rounded(TILE, null, 16)
@@ -303,11 +370,7 @@ class MainActivity : Activity() {
         box.addView(newRepeatButton, gap(box, 10))
 
         // Top, middle or bottom of his screen: three buttons, the chosen one in amber.
-        box.addView(TextView(this).apply {
-            text = "Where on his screen"
-            textSize = 13f
-            setTextColor(SOFT)
-        }, gap(box, 14))
+        box.addView(fieldLabel("Where on his screen"), gap(box, 16))
         val places = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for ((place, label) in listOf("top" to "Top", "middle" to "Middle", "bottom" to "Bottom")) {
             val choice = button(label, primary = false) { setPlace(place) }
@@ -317,9 +380,51 @@ class MainActivity : Activity() {
             })
         }
         box.addView(places, gap(box, 8))
+        criticalButton = button("Mission critical…", primary = false) {
+            if (newCritical) setCritical(false) else agreeCritical { setCritical(true) }
+        }
+        box.addView(criticalButton, gap(box, 8))
         setPlace("bottom")
+        setCritical(false)
         box.addView(button("Add to his screen", primary = true) { addReminder() }, gap(box, 14))
         return box
+    }
+
+    private fun fieldLabel(value: String) = text(value, 13f, SOFT)
+
+    /** Mission critical takes the place of Top / Middle / Bottom: it always goes first and takes over his screen. */
+    private fun setCritical(on: Boolean) {
+        newCritical = on
+        criticalButton.text = if (on) "MISSION CRITICAL  ·  tap to undo" else "Mission critical…"
+        criticalButton.setTextColor(if (on) Color.WHITE else STOP)
+        criticalButton.background = if (on) rounded(CRITICAL, null, 18) else rounded(TILE, STOP, 18)
+        placeButtons.values.forEach { it.alpha = if (on) 0.35f else 1f; it.isEnabled = !on }
+    }
+
+    /**
+     * Before anything becomes mission critical, the person must tick that it is mission critical and more
+     * important than anything else by far. The button stays off until they do.
+     */
+    private fun agreeCritical(onAgreed: () -> Unit) {
+        val box = vertical().apply { setPadding(dp(22), dp(8), dp(22), 0) }
+        box.addView(text("It turns bright red, glows and takes over almost all of Dad's reminders, above everything else.",
+            15f, BODY).apply { setLineSpacing(0f, 1.25f) })
+        val tick = CheckBox(this).apply {
+            text = "This is mission critical and more important than anything else by far"
+            textSize = 16f
+            setTextColor(INK)
+            buttonTintList = android.content.res.ColorStateList.valueOf(STOP)
+        }
+        box.addView(tick, gap(box, 14))
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Make it MISSION CRITICAL?")
+            .setView(box)
+            .setPositiveButton("Make it mission critical") { _, _ -> onAgreed() }
+            .setNegativeButton("Cancel", null)
+            .show()
+        val yes = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        yes.isEnabled = false
+        tick.setOnCheckedChangeListener { _, checked -> yes.isEnabled = checked }
     }
 
     private fun setPlace(place: String) {
@@ -351,14 +456,20 @@ class MainActivity : Activity() {
         val photo = newPhoto
         val repeat = newRepeat
         val place = newPlace
-        val where = when (place) { "top" -> "at the top"; "middle" -> "in the middle"; else -> "at the bottom" }
+        val critical = newCritical
+        val where = when {
+            critical -> "as MISSION CRITICAL"
+            place == "top" -> "at the top"
+            place == "middle" -> "in the middle"
+            else -> "at the bottom"
+        }
         act("Added $where.") { api ->
             val image = if (photo == null) "" else api.upload(Base64.encodeToString(photo, Base64.NO_WRAP))
-            api.add(words, detail, image, settings.name, repeat, place)
+            api.add(words, detail, image, settings.name, repeat, place, critical, if (critical) AGREEMENT else "")
             main.post {
                 newText.setText(""); newDetail.setText(""); setNewPhoto(null)
                 newRepeat = ""; newRepeatButton.text = "Repeat: doesn't repeat"
-                setPlace("bottom")
+                setPlace("bottom"); setCritical(false); openAddForm(false)
             }
         }
     }
@@ -368,11 +479,12 @@ class MainActivity : Activity() {
         if (intent?.action != Intent.ACTION_SEND) return
         intent.getStringExtra(Intent.EXTRA_TEXT)?.let { shared ->
             val lines = shared.trim().lines()
+            openAddForm(true)
             newText.setText(lines.first().take(120))
             if (lines.size > 1) newDetail.setText(lines.drop(1).joinToString("\n").trim())
         }
         @Suppress("DEPRECATION")
-        (intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))?.let { readNewPhoto(it) }
+        (intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))?.let { openAddForm(true); readNewPhoto(it) }
         say(if (settings.isConnected) "Finish the reminder below, then tap Add to his screen." else "Connect first.")
     }
 
@@ -432,14 +544,16 @@ class MainActivity : Activity() {
 
     private fun render() {
         // On his screen: active and due now. Repeating ones that have not come round yet (or are done) wait below.
-        val active = items.filter { it.status == "active" && it.due }
+        val due = items.filter { it.status == "active" && it.due }
+        // Mission critical ones always come first, as on his phone.
+        val active = due.filter { it.isCritical } + due.filter { !it.isCritical }
         val notNow = items.filter { it.status == "active" && !it.due }
         val past = items.filter { it.status != "active" }.sortedByDescending { it.completedAt }
 
         doneToday.removeAllViews()
-        doneToday.addView(heading("Done today").apply { setPadding(0, dp(20), 0, dp(6)) })
+        doneToday.addView(heading("Done today"))
         val doneNow = past.filter { it.status == "done" && localDay(it.completedAt) == today }
-        if (doneNow.isEmpty()) doneToday.addView(text("Nothing ticked off yet today.", 15f, SOFT).apply { setPadding(0, 0, 0, dp(14)) })
+        if (doneNow.isEmpty()) doneToday.addView(text("Nothing ticked off yet today.", 15f, SOFT))
         doneNow.forEach { done ->
             val line = vertical().apply {
                 background = rounded(CARD, LINE, 18)
@@ -460,7 +574,7 @@ class MainActivity : Activity() {
 
         val shown = minOf(active.size, maxOnScreen)
         summary.text = "$shown of $maxOnScreen in use. Order sets size: 1 is large, 2 to 4 medium, 5 to 7 small. " +
-            "Tap a reminder to move, edit or remove it."
+            "Use the arrows to reorder, or tap a reminder for more."
         onScreen.removeAllViews()
         if (active.isEmpty()) onScreen.addView(text("Nothing on his screen.", 15f, SOFT))
         active.take(maxOnScreen).forEachIndexed { index, item -> onScreen.addView(activeCard(item, index, active), cardGap()) }
@@ -473,43 +587,74 @@ class MainActivity : Activity() {
         }
 
         history.removeAllViews()
-        history.addView(heading("History"))
+        val historyTop = LinearLayout(this).apply { gravity = Gravity.BOTTOM }
+        historyTop.addView(heading("History"), LinearLayout.LayoutParams(0, -2, 1f))
+        if (past.isNotEmpty()) historyTop.addView(link(if (historyOpen) "Hide" else "Show (${minOf(past.size, HISTORY_SHOWN)})") {
+            historyOpen = !historyOpen; render()
+        })
+        history.addView(historyTop)
         if (past.isEmpty()) history.addView(text("Nothing done yet.", 15f, SOFT))
-        past.take(HISTORY_SHOWN).forEach { history.addView(historyCard(it), cardGap()) }
+        if (historyOpen) past.take(HISTORY_SHOWN).forEach { history.addView(historyCard(it), cardGap()) }
     }
 
     private fun cardGap() = LinearLayout.LayoutParams(-1, -2).also { it.bottomMargin = dp(10) }
 
-    /** A reminder card styled like the launcher's: amber for reminder 1, dark for 2 to 7, outlined when not on screen. */
-    private fun card(item: Item, label: String, style: String, meta: String, onTap: () -> Unit): View {
+    /**
+     * A reminder card styled like the launcher's: the day colour for reminder 1, red for mission critical, dark for
+     * 2 to 7, outlined when not on screen. [up] and [down] add arrow buttons for quick reordering.
+     */
+    private fun card(
+        item: Item, label: String, style: String, meta: String,
+        up: (() -> Unit)? = null, down: (() -> Unit)? = null, onTap: () -> Unit,
+    ): View {
         val big = style == "big"
-        val title = if (big) AMBER_INK else if (style == "quiet") BODY else INK
-        val sub = if (big) AMBER_SUB else SOFT
+        val critical = style == "critical"
+        val title = when { critical -> Color.WHITE; big -> AMBER_INK; style == "quiet" -> BODY; else -> INK }
+        val sub = when { critical -> CRITICAL_SUB; big -> AMBER_SUB; else -> SOFT }
         val box = vertical().apply {
             background = when (style) {
+                "critical" -> GradientDrawable().apply { setColor(CRITICAL); cornerRadius = dp(24).toFloat(); setStroke(dp(2), 0xFFFCA5A5.toInt()) }
                 "big" -> rounded(dayColour(), null, 24)
                 "quiet" -> rounded(Color.TRANSPARENT, LINE, 18)
                 else -> rounded(CARD, LINE, 20)
             }
-            setPadding(dp(16), dp(14), dp(16), dp(16))
+            setPadding(dp(16), dp(12), dp(12), dp(14))
             setOnClickListener { onTap() }
         }
-        if (label.isNotEmpty()) box.addView(text(label.uppercase(Locale.UK), 11f, if (big) AMBER_SUB else AMBER, bold = true)
-            .apply { letterSpacing = 0.12f })
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(text(label.uppercase(Locale.UK), 11f, if (critical) CRITICAL_SUB else if (big) AMBER_SUB else AMBER, bold = true)
+            .apply { letterSpacing = 0.12f }, LinearLayout.LayoutParams(0, -2, 1f))
+        fun arrow(symbol: String, action: (() -> Unit)?) {
+            if (action == null) return
+            top.addView(text(symbol, 18f, if (big) AMBER_INK else if (critical) Color.WHITE else INK, bold = true).apply {
+                gravity = Gravity.CENTER
+                background = rounded(if (big || critical) 0x22000000 else TILE, null, 12)
+                setOnClickListener { action() }
+            }, LinearLayout.LayoutParams(dp(40), dp(36)).also { it.leftMargin = dp(6) })
+        }
+        arrow("↑", up)
+        arrow("↓", down)
+        box.addView(top)
+
+        val row = LinearLayout(this).apply { gravity = Gravity.TOP }
+        val words = vertical()
+        words.addView(text(item.text, if (big || critical) 21f else 17f, title, bold = true).apply { setPadding(0, dp(6), 0, 0) })
+        if (item.detail.isNotEmpty()) words.addView(text(item.detail, 14f, if (big) AMBER_SUB else if (critical) CRITICAL_SUB else BODY).apply {
+            setPadding(0, dp(4), 0, 0); setLineSpacing(0f, 1.2f)
+            maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        words.addView(text(meta, 12f, sub).apply { setPadding(0, dp(8), 0, 0) })
+        row.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
         if (item.image.isNotEmpty()) {
             val photo = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = rounded(TILE, null, 16)
+                background = rounded(TILE, null, 14)
                 clipToOutline = true
             }
             Photos.show(item.image, photo)
-            box.addView(photo, LinearLayout.LayoutParams(-1, dp(150)).also { it.topMargin = dp(10) })
+            row.addView(photo, LinearLayout.LayoutParams(dp(68), dp(68)).also { it.leftMargin = dp(12); it.topMargin = dp(8) })
         }
-        box.addView(text(item.text, if (big) 22f else 18f, title, bold = true).apply { setPadding(0, dp(8), 0, 0) })
-        if (item.detail.isNotEmpty()) box.addView(text(item.detail, 15f, if (big) AMBER_SUB else BODY).apply {
-            setPadding(0, dp(4), 0, 0); setLineSpacing(0f, 1.2f)
-        })
-        box.addView(text(meta, 13f, sub).apply { setPadding(0, dp(8), 0, 0) })
+        box.addView(row)
         return box
     }
 
@@ -531,10 +676,12 @@ class MainActivity : Activity() {
         val onScreenNow = index in 0 until maxOnScreen
         val label = when {
             index < 0 -> "Not showing now"
+            item.isCritical && onScreenNow -> "Mission critical · takes over his screen"
             onScreenNow -> "${index + 1} · ${sizeName(index)}"
             else -> "Waiting"
         }
         val style = when {
+            item.isCritical && onScreenNow -> "critical"
             !onScreenNow -> "quiet"
             index == 0 -> "big"
             else -> "normal"
@@ -542,7 +689,9 @@ class MainActivity : Activity() {
         val meta = (if (item.repeat.isNotEmpty()) repeatStatus(item) + "\n" else "") +
             "Added" + (if (item.addedBy.isNotEmpty()) " by ${item.addedBy}" else "") +
             (if (item.createdAt.isNotEmpty()) " on ${whenText(item.createdAt)}" else "")
-        return card(item, label, style, meta) { actions(item, index, active) }
+        val up = if (index > 0) ({ swap(item, active[index - 1]) }) else null
+        val down = if (index >= 0 && index < active.size - 1) ({ swap(item, active[index + 1]) }) else null
+        return card(item, label, style, meta, up, down) { actions(item, index, active) }
     }
 
     private fun historyCard(item: Item): View {
@@ -564,6 +713,15 @@ class MainActivity : Activity() {
         if (index >= 0 && index < active.size - 1) choices.add("Move down" to { swap(item, active[index + 1]) })
         if (index > 0) choices.add("Move to the top (large)" to { toTop(item, active) })
         choices.add("Edit the words" to { edit(item) })
+        if (item.isCritical) choices.add("No longer mission critical" to {
+            act("No longer mission critical.") { it.change(item.id, JSONObject().put("prominence", "normal")) }
+        }) else if (index >= 0) choices.add("Make it mission critical…" to {
+            agreeCritical {
+                act("It is now MISSION CRITICAL.") {
+                    it.change(item.id, JSONObject().put("prominence", "critical").put("agreement", AGREEMENT))
+                }
+            }
+        })
         choices.add((if (item.repeat.isEmpty()) "Make it repeat" else "Change the repeat") to {
             chooseRepeat(item.repeat) { rule ->
                 act(if (rule.isEmpty()) "It no longer repeats." else "Repeat saved.") {

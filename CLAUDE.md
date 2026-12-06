@@ -19,7 +19,7 @@ on purpose. Do not restore it.
 | Installable APKs | `web/reminders-home.apk`, `web/reminders-family.apk` | Served by Netlify so phones can download them. |
 
 Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `Image` (a photo's web address), `Prominence`
-(`big` / `normal` / `quiet`, no longer used: order now sets size), `Position`, `Status` (`active` / `done` / `removed`), `Added by`,
+(`critical` for MISSION CRITICAL; otherwise `normal`, as order sets size; old rows may say `big` / `quiet`), `Position`, `Status` (`active` / `done` / `removed`), `Added by`,
 `Created at`, `Completed at`, `Repeat` (`daily`, `daily 08:00`, `mon,thu 15:00`, or empty). Baserow's CSV import may guess other types (it made `Completed at` a date
 column), so the API clears a value with `null`, never `''`.
 
@@ -54,6 +54,13 @@ and it has not been done since. Dad finishing one sets its `Completed at` and ad
   (`Celebration.Style`): gold stars 35% "Well done!", confetti 25%, fireworks 15% "Brilliant!", magic 10% "Magic!",
   woodwork shavings 7% "Nailed it!", golden birds 5% "Wonderful!", bowling strike 3% "STRIKE!". About 3.5 seconds,
   then the panel closes by itself.
+- MISSION CRITICAL (`Prominence = critical`): always first (the API and the phone both put critical ones first),
+  bright red, glowing, and the first one fills about three quarters of the reminder area. The API refuses to set it
+  unless `agreement` is the sentence "this is mission critical and more important than anything else by far"
+  (`CRITICAL_AGREEMENT`); the family page and app ask the person to tick that sentence first. Setting it moves the
+  reminder to the very top; "top" for new reminders goes under any critical ones.
+- A new reminder 1 from the family (a different one at the top since Dad last opened reminder 1,
+  `Store.seenTopId`) turns white with a NEW badge in the day colour until he opens it.
 - Marking done is never a single tap. It needs a confirmation step plus a 3-second press and hold. Letting go cancels.
 - Only the first 7 active reminders (by `Position`) reach the phone (`MAX_ON_SCREEN` in `api.js` and `Data.kt`). The rest wait in a queue.
 - Order sets size on the phone: reminder 1 is large (amber), 2 to 4 medium, 5 to 7 small.
@@ -141,8 +148,10 @@ cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.a
 - Setup and the app list use a light theme (`FamilyTheme`). They are for the family, not Dad.
 - The family app (`android/family/`) uses the launcher's dark design (same palette; amber for reminder 1 and main
   buttons, amber small capitals over sections, dark dialogs), built in code like the launcher. One screen: connect (site, name,
-  family password), add a reminder (words, detail, photo), the 7 on screen with size labels, waiting, history.
-  Tap a reminder for move up/down/to the top, edit, photo, take off. Other apps can share a photo or text into it.
+  family password; "Connected as ..." under the title), a "New reminder" button that opens the add form (words,
+  detail, photo, repeat, Top / Middle / Bottom, Mission critical…), the 7 on screen with size labels and ↑ ↓ arrows,
+  Done today, waiting, repeating, and History (folded away). Messages float in a bar at the bottom. It refreshes
+  every 60 seconds while open. Tap a reminder for move, edit, photo, repeat, mission critical, take off. Other apps can share a photo or text into it.
   It is not on the design canvas.
 - Do not spend time on accessibility audits (WCAG, contrast, aria) unless Nick asks.
 

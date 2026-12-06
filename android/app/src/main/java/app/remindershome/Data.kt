@@ -82,6 +82,14 @@ class Store(context: Context) {
         get() = (prefs.getString("hiddenApps", "") ?: "").split("\n").filter { it.isNotBlank() }.toSet()
         set(value) = prefs.edit().putString("hiddenApps", value.joinToString("\n")).apply()
 
+    /**
+     * The reminder 1 Dad has already opened. A different reminder 1 from the family shows as "new" (white, with a
+     * NEW badge) until he opens it. Null until the first list is shown.
+     */
+    var seenTopId: Int?
+        get() = if (prefs.contains("seenTopId")) prefs.getInt("seenTopId", 0) else null
+        set(value) = prefs.edit().apply { if (value == null) remove("seenTopId") else putInt("seenTopId", value) }.apply()
+
     /** Dock apps chosen by the family, as "package/activity". Empty means the default set. */
     var dockApps: List<String>
         get() = (prefs.getString("dockApps", "") ?: "").split("\n").filter { it.isNotBlank() }
@@ -213,7 +221,9 @@ class Store(context: Context) {
             }).sortedBy { it.first.createdAt }
         val top = mine.filter { it.first.top }.map { it.second }.reversed()
         val bottom = mine.filter { !it.first.top }.map { it.second }
-        return (top + cached.filter { it.id !in done } + bottom).take(MAX_ON_SCREEN)
+        val list = top + cached.filter { it.id !in done } + bottom
+        // Mission critical ones always come first.
+        return (list.filter { it.prominence == "critical" } + list.filter { it.prominence != "critical" }).take(MAX_ON_SCREEN)
     }
 }
 

@@ -16,6 +16,13 @@
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:10px; }
   .card.big { background:var(--big); border-color:#e6c460; }
   .card.quiet { background:#eceef0; }
+  .card.critical { background:#DC2626; border:2px solid #FCA5A5; color:#fff; box-shadow:0 0 18px rgba(220,38,38,.45); }
+  .card.critical .slot, .card.critical .meta, .card.critical .detail { color:#FFE4E6; }
+  .card.critical .text { font-size:23px; }
+  button.critical { border-color:#DC2626; color:#DC2626; font-weight:700; }
+  dialog.agree { border:0; border-radius:16px; padding:20px; max-width:420px; }
+  dialog.agree label { display:flex; gap:10px; align-items:flex-start; font-weight:700; margin:14px 0; }
+  dialog.agree input { width:22px; height:22px; accent-color:#DC2626; flex:none; }
   .card.waiting { opacity:.75; border-style:dashed; }
   .note { font-size:14px; color:var(--soft); margin:-4px 0 12px; }
   .text { font-size:19px; font-weight:650; overflow-wrap:anywhere; }
@@ -107,6 +114,7 @@
         <option value="top">Top (reminder 1, large)</option>
         <option value="middle">Middle</option>
         <option value="bottom" selected>Bottom</option>
+        <option value="critical">MISSION CRITICAL (takes over his screen)…</option>
       </select>
       <label>Repeat</label>
       <div id="newRepeat"></div>
@@ -320,6 +328,28 @@ function repeatStatus(r) {
   return el('div', { class: 'repeats' }, repeatText(r.repeat), status);
 }
 
+// Mission critical takes over Dad's screen, so whoever sets it must tick this, word for word.
+const AGREEMENT = 'this is mission critical and more important than anything else by far';
+function agreeCritical() {
+  return new Promise((resolve) => {
+    const tick = el('input', { type: 'checkbox' });
+    const yes = el('button', { type: 'button', class: 'primary', disabled: true, style: 'background:#DC2626;border-color:#DC2626' }, 'Make it mission critical');
+    const no = el('button', { type: 'button' }, 'Cancel');
+    const box = el('dialog', { class: 'agree' },
+      el('h2', { style: 'margin:0 0 8px' }, 'Make it MISSION CRITICAL?'),
+      el('div', {}, 'It turns bright red, glows and takes over almost all of Dad\'s reminders, above everything else.'),
+      el('label', {}, tick, 'This is mission critical and more important than anything else by far'),
+      el('div', { class: 'row' }, yes, no));
+    tick.addEventListener('change', () => { yes.disabled = !tick.checked; });
+    const finish = (answer) => { box.close(); box.remove(); resolve(answer); };
+    yes.addEventListener('click', () => finish(true));
+    no.addEventListener('click', () => finish(false));
+    box.addEventListener('cancel', () => finish(false));
+    document.body.append(box);
+    box.showModal();
+  });
+}
+
 function activeCard(r, index, active) {
   const onScreen = index < state.maxOnScreen;
   // Order sets size on his phone: 1 large, 2 to 4 medium, 5 to 7 small.
@@ -337,8 +367,10 @@ function activeCard(r, index, active) {
     el('button', { type: 'button', onclick: () => act(() =>
       api('PATCH', '/reminders/' + r.id, { repeat: editor.value() }), 'Repeat saved') }, 'Save repeat'));
 
-  return el('div', { class: 'card ' + (later ? 'waiting' : onScreen ? size : 'waiting') },
-    el('div', { class: 'slot' }, later ? 'Not showing now' : onScreen ? (index + 1) + ' · ' + sizeName : 'Waiting'),
+  const critical = r.prominence === 'critical';
+  return el('div', { class: 'card ' + (later ? 'waiting' : !onScreen ? 'waiting' : critical ? 'critical' : size) },
+    el('div', { class: 'slot' }, later ? 'Not showing now' : !onScreen ? 'Waiting'
+      : critical ? 'Mission critical · takes over his screen' : (index + 1) + ' · ' + sizeName),
     r.image ? el('img', { class: 'photo', src: r.image, alt: '' }) : null,
     el('div', { class: 'text' }, r.text),
     r.detail ? el('div', { class: 'detail' }, r.detail) : null,
@@ -349,6 +381,12 @@ function activeCard(r, index, active) {
       later ? null : el('button', { type: 'button', disabled: index === 0, onclick: () => swap(active[index - 1]) }, 'Up'),
       later ? null : el('button', { type: 'button', disabled: index === active.length - 1, onclick: () => swap(active[index + 1]) }, 'Down'),
       el('button', { type: 'button', onclick: () => editBox.classList.toggle('hidden') }, 'Repeat'),
+      critical
+        ? el('button', { type: 'button', onclick: () => act(() =>
+            api('PATCH', '/reminders/' + r.id, { prominence: 'normal' }), 'No longer mission critical') }, 'Not critical')
+        : later ? null : el('button', { type: 'button', class: 'critical', onclick: async () => {
+            if (await agreeCritical()) act(() => api('PATCH', '/reminders/' + r.id, { prominence: 'critical', agreement: AGREEMENT }), 'Now MISSION CRITICAL');
+          } }, 'Mission critical…'),
       el('button', { type: 'button', onclick: () => {
         const text = prompt('Reminder text', r.text);
         if (text === null) return;
@@ -401,7 +439,9 @@ async function putBack(r) {
 
 function render() {
   // On his screen: active and due now (repeating ones only when they have come round and are not done).
-  const active = state.reminders.filter((r) => r.status === 'active' && r.due !== false);
+  const due = state.reminders.filter((r) => r.status === 'active' && r.due !== false);
+  // Mission critical ones always come first, as on his phone.
+  const active = [...due.filter((r) => r.prominence === 'critical'), ...due.filter((r) => r.prominence !== 'critical')];
   const later = state.reminders.filter((r) => r.status === 'active' && r.due === false);
   const doneToday = state.reminders
     .filter((r) => r.status === 'done' && r.completedAt && localDay(r.completedAt) === state.today)
@@ -458,7 +498,11 @@ $('addForm').addEventListener('submit', (e) => {
       say('Uploading photo…');
       image = await uploadPhoto(newPhoto);
     }
+    const critical = $('newPlace').value === 'critical';
+    if (critical && !(await agreeCritical())) { $('newPlace').value = 'bottom'; throw new Error('Not added: mission critical was not agreed'); }
     await api('POST', '/reminders', {
+      prominence: critical ? 'critical' : 'normal',
+      agreement: critical ? AGREEMENT : '',
       text: $('newText').value,
       detail: $('newDetail').value,
       image,

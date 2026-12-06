@@ -11,7 +11,13 @@
 const crypto = require('crypto');
 
 const MAX_ON_SCREEN = 7;
-const PROMINENCES = ['big', 'normal', 'quiet'];
+const PROMINENCES = ['big', 'normal', 'quiet', 'critical'];
+// Making a reminder mission critical takes over Dad's screen, so the family member must agree to this, word for word.
+const CRITICAL_AGREEMENT = 'this is mission critical and more important than anything else by far';
+const agreedCritical = (body) =>
+  String(body.agreement || '').trim().toLowerCase().replace(/[.'"‘’“”]/g, '') === CRITICAL_AGREEMENT;
+const NEEDS_AGREEMENT = 'To make it mission critical, first agree that this is mission critical and more important than anything else by far';
+const isCritical = (r) => r.prominence === 'critical';
 const STATUSES = ['active', 'done', 'removed'];
 const TIME_ZONE = process.env.TIME_ZONE || 'Europe/London';
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -244,7 +250,15 @@ function nextPosition(all) {
 // screen now) or 'bottom' (after everything, the old behaviour and the default).
 function positionFor(place, all, now) {
   const active = all.filter((r) => r.status === 'active').sort((a, b) => a.position - b.position);
-  if (place === 'top' && active.length) return active[0].position - 1;
+  if (place === 'critical' && active.length) return active[0].position - 1;
+  if (place === 'top' && active.length) {
+    // The top of the ordinary reminders: mission critical ones stay above it.
+    const critical = active.filter(isCritical);
+    if (!critical.length) return active[0].position - 1;
+    const lastCritical = critical[critical.length - 1].position;
+    const next = active.find((r) => !isCritical(r) && r.position > lastCritical);
+    return next ? (lastCritical + next.position) / 2 : lastCritical + 1;
+  }
   if (place === 'middle') {
     const shown = active.filter((r) => isDue(r, now)).slice(0, MAX_ON_SCREEN);
     if (shown.length) {
@@ -286,7 +300,9 @@ exports.handler = async (event) => {
       }
       if (method === 'GET' && path === '/device/reminders') {
         const now = new Date();
-        const active = (await listAll()).filter((r) => isDue(r, now));
+        const due = (await listAll()).filter((r) => isDue(r, now));
+        // Mission critical ones always come first, whatever their position.
+        const active = [...due.filter(isCritical), ...due.filter((r) => !isCritical(r))];
         return json(200, {
           reminders: active
             .slice(0, MAX_ON_SCREEN)
@@ -377,12 +393,14 @@ exports.handler = async (event) => {
         if (!text) return json(400, { error: 'The reminder needs some text' });
         const all = await listAll();
         const repeat = cleanRepeat(body.repeat);
+        const critical = body.prominence === 'critical';
+        if (critical && !agreedCritical(body)) return json(400, { error: NEEDS_AGREEMENT });
         const fields = {
           Text: text,
           Detail: String(body.detail || '').trim(),
           Image: cleanImage(body.image),
           Prominence: PROMINENCES.includes(body.prominence) ? body.prominence : 'normal',
-          Position: String(positionFor(body.place, all, new Date())),
+          Position: String(positionFor(critical ? 'critical' : body.place, all, new Date())),
           Status: 'active',
           'Added by': String(body.addedBy || '').trim(),
           'Created at': new Date().toISOString(),
@@ -403,7 +421,14 @@ exports.handler = async (event) => {
         }
         if (typeof body.detail === 'string') patch['Detail'] = body.detail.trim();
         if (typeof body.image === 'string') patch['Image'] = cleanImage(body.image);
-        if (PROMINENCES.includes(body.prominence)) patch['Prominence'] = body.prominence;
+        if (PROMINENCES.includes(body.prominence)) {
+          if (body.prominence === 'critical') {
+            if (!agreedCritical(body)) return json(400, { error: NEEDS_AGREEMENT });
+            // It goes to the very top of the list.
+            if (body.position === undefined) patch['Position'] = String(positionFor('critical', await listAll(), new Date()));
+          }
+          patch['Prominence'] = body.prominence;
+        }
         if (typeof body.repeat === 'string') patch['Repeat'] = cleanRepeat(body.repeat);
         if (body.position !== undefined && !Number.isNaN(Number(body.position))) {
           patch['Position'] = String(Number(body.position));
@@ -436,4 +461,4 @@ exports.handler = async (event) => {
 };
 
 // For tests only.
-exports._test = { positionFor, phoneFor, parseRepeat, cleanRepeat, isDue, lastOccurrence, nextOccurrence, local };
+exports._test = { agreedCritical, positionFor, phoneFor, parseRepeat, cleanRepeat, isDue, lastOccurrence, nextOccurrence, local };
