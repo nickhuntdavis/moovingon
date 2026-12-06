@@ -1,4 +1,6 @@
 [build]
+  # No build step. This overrides any build command left in the Netlify app settings.
+  command = "echo No build step"
   publish = "web"
   functions = "netlify/functions"
 
