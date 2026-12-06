@@ -1,0 +1,136 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="app.remindershome.mum"
+4    android:versionCode="1"
+5    android:versionName="1.0" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="26"
+9        android:targetSdkVersion="34" />
+10
+11    <!-- Mum's app: no INTERNET permission, so nothing on it can reach the outside world. -->
+12    <uses-permission android:name="android.permission.READ_CONTACTS" />
+12-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:5:5-72
+12-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:5:22-69
+13
+14    <queries>
+14-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:7:5-25:15
+15        <intent>
+15-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:8:9-11:18
+16            <action android:name="android.intent.action.MAIN" />
+16-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:9:13-65
+16-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:9:21-62
+17
+18            <category android:name="android.intent.category.LAUNCHER" />
+18-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:10:13-73
+18-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:10:23-70
+19        </intent>
+20        <intent>
+20-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:12:9-14:18
+21            <action android:name="android.intent.action.DIAL" />
+21-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:13:13-65
+21-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:13:21-62
+22        </intent>
+23        <intent>
+23-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:15:9-17:18
+24            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+24-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:16:13-78
+24-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:16:21-75
+25        </intent>
+26        <intent>
+26-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:18:9-20:18
+27            <action android:name="android.intent.action.WEB_SEARCH" />
+27-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:19:13-71
+27-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:19:21-68
+28        </intent>
+29        <intent>
+29-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:21:9-24:18
+30            <action android:name="android.intent.action.VIEW" />
+30-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:22:13-65
+30-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:22:21-62
+31
+32            <data android:scheme="https" />
+32-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:23:13-44
+32-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:23:19-41
+33        </intent>
+34    </queries>
+35
+36    <application
+36-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:27:5-63:19
+37        android:allowBackup="false"
+37-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:28:9-36
+38        android:extractNativeLibs="false"
+39        android:icon="@drawable/ic_launcher"
+39-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:29:9-45
+40        android:label="My Reminders"
+40-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:30:9-37
+41        android:theme="@style/AppTheme" >
+41-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:31:9-40
+42        <activity
+42-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:33:9-48:20
+43            android:name="app.remindershome.MainActivity"
+43-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:34:13-41
+44            android:clearTaskOnLaunch="true"
+44-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:37:13-45
+45            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode|fontScale"
+45-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:41:13-100
+46            android:excludeFromRecents="true"
+46-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:39:13-46
+47            android:exported="true"
+47-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:35:13-36
+48            android:launchMode="singleTask"
+48-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:36:13-44
+49            android:screenOrientation="portrait"
+49-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:40:13-49
+50            android:stateNotNeeded="true" >
+50-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:38:13-42
+51            <intent-filter>
+51-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:42:13-47:29
+52                <action android:name="android.intent.action.MAIN" />
+52-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:9:13-65
+52-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:9:21-62
+53
+54                <category android:name="android.intent.category.HOME" />
+54-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:44:17-73
+54-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:44:27-70
+55                <category android:name="android.intent.category.DEFAULT" />
+55-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:45:17-76
+55-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:45:27-73
+56                <category android:name="android.intent.category.LAUNCHER" />
+56-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:10:13-73
+56-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:10:23-70
+57            </intent-filter>
+58        </activity>
+59        <activity
+59-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:50:9-55:70
+60            android:name="app.remindershome.DrawerActivity"
+60-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:51:13-43
+61            android:excludeFromRecents="true"
+61-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:53:13-46
+62            android:exported="false"
+62-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:52:13-37
+63            android:screenOrientation="portrait"
+63-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:54:13-49
+64            android:windowSoftInputMode="adjustResize|stateHidden" />
+64-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:55:13-67
+65        <activity
+65-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:57:9-61:52
+66            android:name="app.remindershome.FavouritesActivity"
+66-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:58:13-47
+67            android:excludeFromRecents="true"
+67-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:60:13-46
+68            android:exported="false"
+68-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:59:13-37
+69            android:screenOrientation="portrait" />
+69-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:61:13-49
+70        <activity
+70-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:62:9-110
+71            android:name="app.remindershome.AppsActivity"
+71-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:62:19-47
+72            android:exported="false"
+72-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:62:48-72
+73            android:theme="@style/FamilyTheme" />
+73-->/home/user/moovingon/android/mum/src/main/AndroidManifest.xml:62:73-107
+74    </application>
+75
+76</manifest>

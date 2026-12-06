@@ -1,0 +1,7 @@
+app.remindershome.mum-main-0 /home/user/moovingon/android/app/src/main/res
+app.remindershome.mum-pngs-1 /home/user/moovingon/android/mum/build/generated/res/pngs/release
+app.remindershome.mum-resValues-2 /home/user/moovingon/android/mum/build/generated/res/resValues/release
+app.remindershome.mum-packageReleaseResources-3 /home/user/moovingon/android/mum/build/intermediates/incremental/release/packageReleaseResources/merged.dir
+app.remindershome.mum-packageReleaseResources-4 /home/user/moovingon/android/mum/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
+app.remindershome.mum-release-5 /home/user/moovingon/android/mum/build/intermediates/merged_res/release/mergeReleaseResources
+app.remindershome.mum-release-6 /home/user/moovingon/android/mum/src/release/res

@@ -53,6 +53,11 @@ class Store(context: Context) {
 
     val isConfigured: Boolean get() = apiUrl.isNotEmpty() && deviceKey.isNotEmpty()
 
+    /** Mum's app only: "dark", "light" or "system" (the same as the phone). See [Palette]. */
+    var theme: String
+        get() = prefs.getString("theme", Palette.SYSTEM) ?: Palette.SYSTEM
+        set(value) = prefs.edit().putString("theme", value).apply()
+
     var lastSync: Long
         get() = prefs.getLong("lastSync", 0L)
         set(value) = prefs.edit().putLong("lastSync", value).apply()

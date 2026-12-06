@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'app.remindershome'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'app.remindershome.mum'
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName '1.0'
+    }
+
+    // Signing key comes from outside the repo (SIGNING_KEYSTORE = file path,
+    // SIGNING_PASSWORD). Without it, the build is signed with the local debug key.
+    def keystorePath = System.getenv('SIGNING_KEYSTORE')
+    def hasKey = keystorePath && file(keystorePath).exists()
+    signingConfigs {
+        if (hasKey) {
+            family {
+                storeFile file(keystorePath)
+                storePassword System.getenv('SIGNING_PASSWORD')
+                keyAlias 'family'
+                keyPassword System.getenv('SIGNING_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig hasKey ? signingConfigs.family : signingConfigs.debug
+        }
+    }
+
+    // Mum's app is Dad's launcher built again: the same code and pictures, its own manifest (no internet).
+    sourceSets {
+        main {
+            java.srcDirs = ['../app/src/main/java']
+            res.srcDirs = ['../app/src/main/res']
+            manifest.srcFile 'src/main/AndroidManifest.xml'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    lint { abortOnError false; checkReleaseBuilds false }
+}

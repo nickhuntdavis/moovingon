@@ -36,3 +36,4 @@ jobs:
           path: |
             android/app/build/outputs/apk/release/app-release.apk
             android/family/build/outputs/apk/release/family-release.apk
+            android/mum/build/outputs/apk/release/mum-release.apk

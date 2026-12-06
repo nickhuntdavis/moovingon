@@ -24,13 +24,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 
-private const val F_BG = 0xFF0D0E11.toInt()
-private const val F_TILE = 0xFF22252C.toInt()
-private const val F_SURFACE = 0xFF17191E.toInt()
-private const val F_TEXT = 0xFFF3F4F6.toInt()
-private const val F_LABEL = 0xFFA9AFBA.toInt()
-private const val F_FAINT = 0xFF5B616D.toInt()
-private const val F_AMBER = 0xFFF6C445.toInt()
+private val F_BG get() = Palette.bg
+private val F_TILE get() = Palette.tile
+private val F_SURFACE get() = Palette.surface
+private val F_TEXT get() = Palette.text
+private val F_LABEL get() = Palette.quiet
+private val F_FAINT get() = Palette.chevron
+private val F_AMBER get() = Palette.amber
 private const val PICK_REQUEST = 21
 
 /**
@@ -50,6 +50,8 @@ class FavouritesActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Palette.load(this)
+        Palette.paintWindow(this)
         store = Store(this)
         window.statusBarColor = F_BG
         window.navigationBarColor = F_BG
@@ -157,14 +159,14 @@ class FavouritesActivity : Activity() {
             .distinctBy { it.key.substringBefore('/') }
             .take(PAGE_COLUMNS)
         if (top.isEmpty()) return
-        mostUsed.addView(View(this).apply { setBackgroundColor(0xFF262930.toInt()) },
+        mostUsed.addView(View(this).apply { setBackgroundColor(Palette.line) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
         mostUsed.addView(TextView(this).apply {
             text = "MOST USED"
             textSize = 12f
             typeface = medium
             letterSpacing = 0.14f
-            setTextColor(0xFF8C93A0.toInt())
+            setTextColor(Palette.muted)
             setPadding(dp(4), dp(16), dp(4), dp(12))
         })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -175,7 +177,7 @@ class FavouritesActivity : Activity() {
             val cell = cell(app.label, icon)
             cell.setOnClickListener { launchApp(app) }
             cell.setOnLongClickListener {
-                AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                AlertDialog.Builder(this, Palette.dialogTheme)
                     .setTitle(app.label)
                     .setItems(arrayOf("Add to this page")) { _, _ ->
                         if (store.pageApps.size >= PAGE_SIZE) {
@@ -299,7 +301,7 @@ class FavouritesActivity : Activity() {
     }
 
     private fun appMenu(key: String, label: String) {
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+        AlertDialog.Builder(this, Palette.dialogTheme)
             .setTitle(label)
             .setItems(arrayOf("Remove from this page")) { _, _ ->
                 store.pageApps = store.pageApps - key

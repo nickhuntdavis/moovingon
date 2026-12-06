@@ -1,0 +1,45 @@
+{
+    "logs": [
+        {
+            "outputFile": "app.remindershome.mum-release-5:/values_values.arsc.flat",
+            "map": [
+                {
+                    "source": "/home/user/moovingon/android/app/src/main/res/values/styles.xml",
+                    "from": {
+                        "startLines": "12,13,1,7",
+                        "startColumns": "4,4,4,4",
+                        "startOffsets": "604,641,16,348",
+                        "endLines": "12,13,6,11",
+                        "endColumns": "36,36,12,12",
+                        "endOffsets": "636,673,343,599"
+                    },
+                    "to": {
+                        "startLines": "2,3,5,11",
+                        "startColumns": "4,4,4,4",
+                        "startOffsets": "55,92,181,513",
+                        "endLines": "2,3,10,15",
+                        "endColumns": "36,36,12,12",
+                        "endOffsets": "87,124,508,764"
+                    }
+                },
+                {
+                    "source": "/home/user/moovingon/android/app/src/main/res/values/strings.xml",
+                    "from": {
+                        "startLines": "1",
+                        "startColumns": "4",
+                        "startOffsets": "16",
+                        "endColumns": "51",
+                        "endOffsets": "63"
+                    },
+                    "to": {
+                        "startLines": "4",
+                        "startColumns": "4",
+                        "startOffsets": "129",
+                        "endColumns": "51",
+                        "endOffsets": "176"
+                    }
+                }
+            ]
+        }
+    ]
+}

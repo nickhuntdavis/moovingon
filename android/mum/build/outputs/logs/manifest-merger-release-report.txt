@@ -1,0 +1,137 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:2:1-64:12
+INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:2:1-64:12
+INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:2:1-64:12
+INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:2:1-64:12
+	package
+		INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml
+	android:versionName
+		INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml
+	android:versionCode
+		INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:2:11-69
+uses-permission#android.permission.READ_CONTACTS
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:5:5-72
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:5:22-69
+queries
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:7:5-25:15
+intent#action:name:android.intent.action.MAIN+category:name:android.intent.category.LAUNCHER
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:8:9-11:18
+action#android.intent.action.MAIN
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:9:13-65
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:9:21-62
+category#android.intent.category.LAUNCHER
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:10:13-73
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:10:23-70
+intent#action:name:android.intent.action.DIAL
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:12:9-14:18
+action#android.intent.action.DIAL
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:13:13-65
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:13:21-62
+intent#action:name:android.media.action.STILL_IMAGE_CAMERA
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:15:9-17:18
+action#android.media.action.STILL_IMAGE_CAMERA
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:16:13-78
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:16:21-75
+intent#action:name:android.intent.action.WEB_SEARCH
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:18:9-20:18
+action#android.intent.action.WEB_SEARCH
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:19:13-71
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:19:21-68
+intent#action:name:android.intent.action.VIEW+data:scheme:https
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:21:9-24:18
+action#android.intent.action.VIEW
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:22:13-65
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:22:21-62
+data
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:23:13-44
+	android:scheme
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:23:19-41
+application
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:27:5-63:19
+INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:27:5-63:19
+	android:extractNativeLibs
+		INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml
+	android:label
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:30:9-37
+	android:icon
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:29:9-45
+	android:allowBackup
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:28:9-36
+	android:theme
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:31:9-40
+activity#app.remindershome.MainActivity
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:33:9-48:20
+	android:screenOrientation
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:40:13-49
+	android:clearTaskOnLaunch
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:37:13-45
+	android:stateNotNeeded
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:38:13-42
+	android:excludeFromRecents
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:39:13-46
+	android:launchMode
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:36:13-44
+	android:exported
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:35:13-36
+	android:configChanges
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:41:13-100
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:34:13-41
+intent-filter#action:name:android.intent.action.MAIN+category:name:android.intent.category.DEFAULT+category:name:android.intent.category.HOME+category:name:android.intent.category.LAUNCHER
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:42:13-47:29
+category#android.intent.category.HOME
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:44:17-73
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:44:27-70
+category#android.intent.category.DEFAULT
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:45:17-76
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:45:27-73
+activity#app.remindershome.DrawerActivity
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:50:9-55:70
+	android:screenOrientation
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:54:13-49
+	android:excludeFromRecents
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:53:13-46
+	android:windowSoftInputMode
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:55:13-67
+	android:exported
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:52:13-37
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:51:13-43
+activity#app.remindershome.FavouritesActivity
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:57:9-61:52
+	android:screenOrientation
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:61:13-49
+	android:excludeFromRecents
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:60:13-46
+	android:exported
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:59:13-37
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:58:13-47
+activity#app.remindershome.AppsActivity
+ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:62:9-110
+	android:exported
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:62:48-72
+	android:theme
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:62:73-107
+	android:name
+		ADDED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml:62:19-47
+uses-sdk
+INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml
+INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /home/user/moovingon/android/mum/src/main/AndroidManifest.xml

@@ -1,0 +1,58 @@
+[
+    {
+        "merged": "app.remindershome.mum-release-5:/drawable_ic_hidden.xml.flat",
+        "source": "app.remindershome.mum-main-0:/drawable/ic_hidden.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/drawable_ic_check.xml.flat",
+        "source": "app.remindershome.mum-main-0:/drawable/ic_check.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/anim_slide_down.xml.flat",
+        "source": "app.remindershome.mum-main-0:/anim/slide_down.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/drawable_ic_search.xml.flat",
+        "source": "app.remindershome.mum-main-0:/drawable/ic_search.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/drawable_ic_settings.xml.flat",
+        "source": "app.remindershome.mum-main-0:/drawable/ic_settings.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/drawable_ic_person.xml.flat",
+        "source": "app.remindershome.mum-main-0:/drawable/ic_person.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/drawable_ic_launcher.xml.flat",
+        "source": "app.remindershome.mum-main-0:/drawable/ic_launcher.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/anim_slide_in_right.xml.flat",
+        "source": "app.remindershome.mum-main-0:/anim/slide_in_right.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/anim_slide_out_left_little.xml.flat",
+        "source": "app.remindershome.mum-main-0:/anim/slide_out_left_little.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/anim_slide_out_right.xml.flat",
+        "source": "app.remindershome.mum-main-0:/anim/slide_out_right.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/drawable_ic_plus.xml.flat",
+        "source": "app.remindershome.mum-main-0:/drawable/ic_plus.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/drawable_ic_chevron.xml.flat",
+        "source": "app.remindershome.mum-main-0:/drawable/ic_chevron.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/anim_slide_up.xml.flat",
+        "source": "app.remindershome.mum-main-0:/anim/slide_up.xml"
+    },
+    {
+        "merged": "app.remindershome.mum-release-5:/drawable_ic_whatsapp.xml.flat",
+        "source": "app.remindershome.mum-main-0:/drawable/ic_whatsapp.xml"
+    }
+]

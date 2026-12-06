@@ -40,15 +40,15 @@ import android.widget.TextView
 import android.widget.Toast
 import java.util.concurrent.Executors
 
-private const val D_BG = 0xFF0D0E11.toInt()
-private const val D_SURFACE = 0xFF17191E.toInt()
-private const val D_TILE = 0xFF22252C.toInt()
-private const val D_LINE = 0xFF262930.toInt()
-private const val D_HANDLE = 0xFF3A3E48.toInt()
-private const val D_TEXT = 0xFFF3F4F6.toInt()
-private const val D_MUTED = 0xFF8C93A0.toInt()
-private const val D_LABEL = 0xFFA9AFBA.toInt()
-private const val D_FAINT = 0xFF5B616D.toInt()
+private val D_BG get() = Palette.bg
+private val D_SURFACE get() = Palette.surface
+private val D_TILE get() = Palette.tile
+private val D_LINE get() = Palette.line
+private val D_HANDLE get() = Palette.handle
+private val D_TEXT get() = Palette.text
+private val D_MUTED get() = Palette.muted
+private val D_LABEL get() = Palette.quiet
+private val D_FAINT get() = Palette.chevron
 private const val D_GREEN = 0xFF34D399.toInt()
 private const val D_BLUE = 0xFF7CC4FF.toInt()
 
@@ -130,6 +130,8 @@ class DrawerActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Palette.load(this)
+        Palette.paintWindow(this)
         store = Store(this)
 
         val root = SwipeLayout(this, upward = false).apply {
@@ -399,11 +401,11 @@ class DrawerActivity : Activity() {
     private fun hiddenAppsMenu() {
         val list = hidden
         if (list.isEmpty()) return
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+        AlertDialog.Builder(this, Palette.dialogTheme)
             .setTitle("Hidden apps")
             .setItems(list.map { it.label }.toTypedArray()) { _, which ->
                 val app = list[which]
-                AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                AlertDialog.Builder(this, Palette.dialogTheme)
                     .setTitle(app.label)
                     .setItems(arrayOf("Open", "Show in app list")) { _, choice ->
                         if (choice == 0) launch(app) else setHidden(app, false)
@@ -426,7 +428,7 @@ class DrawerActivity : Activity() {
             "Hide from app list",
             "App info",
         )
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+        AlertDialog.Builder(this, Palette.dialogTheme)
             .setTitle(app.label)
             .setItems(options) { _, which ->
                 when (which) {

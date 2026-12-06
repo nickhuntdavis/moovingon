@@ -40,19 +40,19 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.Executors
 
-// Palette, matching the design canvas.
-private const val BG = 0xFF0D0E11.toInt()
-private const val SURFACE = 0xFF17191E.toInt()
-private const val TILE = 0xFF22252C.toInt()
-private const val LINE = 0xFF262930.toInt()
-private const val HANDLE = 0xFF3A3E48.toInt()
-private const val TEXT = 0xFFF3F4F6.toInt()
-private const val BODY = 0xFFC9CDD4.toInt()
-private const val DATE = 0xFFE4E7EB.toInt()
-private const val MUTED = 0xFF8C93A0.toInt()
-private const val QUIET = 0xFFA9AFBA.toInt()
-private const val CHEVRON = 0xFF5B616D.toInt()
-private const val AMBER = 0xFFF6C445.toInt()
+// Palette, matching the design canvas. Dark for Dad; Mum's can also be light (see Palette).
+private val BG get() = Palette.bg
+private val SURFACE get() = Palette.surface
+private val TILE get() = Palette.tile
+private val LINE get() = Palette.line
+private val HANDLE get() = Palette.handle
+private val TEXT get() = Palette.text
+private val BODY get() = Palette.body
+private val DATE get() = Palette.date
+private val MUTED get() = Palette.muted
+private val QUIET get() = Palette.quiet
+private val CHEVRON get() = Palette.chevron
+private val AMBER get() = Palette.amber
 private const val AMBER_INK = 0xFF1A1405.toInt()
 private const val AMBER_SUB = 0xB30D0E11.toInt()  // card subtitle on reminders 1 and 2, over their colour
 private const val WHATSAPP = 0xFF25D366.toInt()
@@ -64,6 +64,7 @@ private const val GREEN = 0xFF34D399.toInt()
 private const val REFRESH_MILLIS = 60_000L
 private const val STALE_MILLIS = 15 * 60_000L
 private const val PICK_BACKGROUND = 11
+private const val PICK_TOP_PHOTO = 12
 
 class MainActivity : Activity() {
     private lateinit var store: Store
@@ -77,6 +78,10 @@ class MainActivity : Activity() {
     private lateinit var searchBar: View
     private lateinit var backgroundPhoto: ImageView
     private lateinit var backgroundShade: View
+    private lateinit var topPhoto: ImageView
+    /** Mum's app: all local, her own reminders only, a light or dark look and a photo at the top. */
+    private val mum by lazy { Edition.isMum(this) }
+    private var shownTheme = false
     private val handler = Handler(Looper.getMainLooper())
     private val background = Executors.newSingleThreadExecutor()
     private var sheet: Dialog? = null
@@ -103,6 +108,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
+        Palette.load(this)
+        Palette.paintWindow(this)
+        shownTheme = Palette.light
 
         val root = SwipeLayout(this, upward = true).apply {
             orientation = LinearLayout.VERTICAL
@@ -117,6 +125,18 @@ class MainActivity : Activity() {
         }
 
         swipeRoot = root
+        // Mum's app: an optional photo of her choice fills the top third of the screen.
+        topPhoto = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(TILE, null, 24f)
+            clipToOutline = true
+            visibility = View.GONE
+            isClickable = true
+            isLongClickable = true
+            setOnLongClickListener { swipeRoot.cancelGesture(); topPhotoMenu(); true }
+        }
+        root.addView(topPhoto, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            resources.displayMetrics.heightPixels / 3 - dp(20)).also { it.bottomMargin = dp(16) })
         header = buildHeader()
         root.addView(header)
 
@@ -186,10 +206,7 @@ class MainActivity : Activity() {
         val frame = FrameLayout(this).apply { setBackgroundColor(BG) }
         backgroundPhoto = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
         backgroundShade = View(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0x8C0D0E11.toInt(), 0x590D0E11, 0x8C0D0E11.toInt(), 0xEB0D0E11.toInt()),
-            )
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, Palette.shade)
         }
         val fill = FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         frame.addView(backgroundPhoto, fill)
@@ -197,6 +214,7 @@ class MainActivity : Activity() {
         frame.addView(root, FrameLayout.LayoutParams(fill))
         setContentView(frame)
         showBackground()
+        showTopPhoto()
         render(force = true)
         if (intent?.action == Background.PICK_ACTION) pickBackground()
     }
@@ -215,19 +233,47 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showTopPhoto() {
+        if (!mum) return
+        background.execute {
+            val bitmap = TopPhoto.load(this)
+            handler.post {
+                if (isFinishing || isDestroyed) return@post
+                topPhoto.setImageBitmap(bitmap)
+                topPhoto.visibility = if (bitmap == null) View.GONE else View.VISIBLE
+            }
+        }
+    }
+
+    /** Hold the photo at the top: change it or take it away. */
+    private fun topPhotoMenu() {
+        AlertDialog.Builder(this, Palette.dialogTheme)
+            .setTitle("Photo at the top")
+            .setItems(arrayOf("Choose a different photo", "Remove the photo")) { _, which ->
+                when (which) {
+                    0 -> pickPhoto(PICK_TOP_PHOTO)
+                    1 -> { TopPhoto.remove(this); showTopPhoto() }
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     /** True when the point is not on a reminder, the search bar or the dock (the clock counts as empty). */
     private fun isEmptySpace(rawX: Float, rawY: Float): Boolean {
         if (sheet?.isShowing == true) return false
-        val busy = mutableListOf(searchBar, dock)
+        val busy = mutableListOf(searchBar, dock, topPhoto)
         for (i in 0 until list.childCount) busy.add(list.getChildAt(i))
         val rect = android.graphics.Rect()
         return busy.none { it.isShown && it.getGlobalVisibleRect(rect) && rect.contains(rawX.toInt(), rawY.toInt()) }
     }
 
-    private fun pickBackground() {
+    private fun pickBackground() = pickPhoto(PICK_BACKGROUND)
+
+    private fun pickPhoto(request: Int) {
         val pick = Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
         try {
-            startActivityForResult(Intent.createChooser(pick, "Choose a photo"), PICK_BACKGROUND)
+            startActivityForResult(Intent.createChooser(pick, "Choose a photo"), request)
         } catch (e: ActivityNotFoundException) {
             Toast.makeText(this, "No photo app found", Toast.LENGTH_LONG).show()
         }
@@ -237,12 +283,13 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         val uri = data?.data
-        if (requestCode != PICK_BACKGROUND || resultCode != RESULT_OK || uri == null) return
+        if (resultCode != RESULT_OK || uri == null) return
+        val photo = when (requestCode) { PICK_BACKGROUND -> Background; PICK_TOP_PHOTO -> TopPhoto; else -> return }
         background.execute {
-            val saved = try { Background.save(this, uri) } catch (e: Exception) { false }
+            val saved = try { photo.save(this, uri) } catch (e: Exception) { false }
             handler.post {
                 if (isFinishing || isDestroyed) return@post
-                if (saved) showBackground()
+                if (saved) { if (photo === TopPhoto) showTopPhoto() else showBackground() }
                 else Toast.makeText(this, "That photo could not be used", Toast.LENGTH_LONG).show()
             }
         }
@@ -251,6 +298,8 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        // Mum's look follows the phone when she chose that, so check it each time she comes back.
+        if (mum) { Palette.load(this); if (Palette.light != shownTheme) { recreate(); return } }
         // Works as a plain launcher until the family connects it: no setup screen in the way.
         buildDock()
         render(force = true)
@@ -313,7 +362,7 @@ class MainActivity : Activity() {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             includeFontPadding = false
             maxLines = 1
-            setTextColor(Color.WHITE)
+            setTextColor(TEXT)
         })
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         // Long lines ("Wednesday afternoon") shrink to fit beside the clock rather than wrap.
@@ -325,7 +374,7 @@ class MainActivity : Activity() {
         dayLine = TextView(this).apply {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
             includeFontPadding = false
-            setTextColor(Color.WHITE)
+            setTextColor(TEXT)
             fit(this, 21)
         }
         words.addView(dayLine, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(26)))
@@ -366,7 +415,7 @@ class MainActivity : Activity() {
         val now = java.util.Calendar.getInstance()
         val day = java.text.SimpleDateFormat("EEEE", Locale.getDefault()).format(now.time)
         val line = android.text.SpannableString("$day $part")
-        line.setSpan(android.text.style.ForegroundColorSpan(dayColour(now.get(java.util.Calendar.DAY_OF_WEEK))),
+        line.setSpan(android.text.style.ForegroundColorSpan(Palette.dayText(dayColour(now.get(java.util.Calendar.DAY_OF_WEEK)))),
             0, day.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         dayLine.text = line
     }
@@ -449,6 +498,26 @@ class MainActivity : Activity() {
             pickBackground()
         }
         if (hasPhoto) row("Remove background photo", null) { Background.remove(this); showBackground() }
+        if (mum) {
+            val hasTop = TopPhoto.exists(this)
+            row("Photo at the top", if (hasTop) "Choose a different photo" else "Fill the top of the screen with one of your photos") {
+                pickPhoto(PICK_TOP_PHOTO)
+            }
+            if (hasTop) row("Remove photo at the top", null) { TopPhoto.remove(this); showTopPhoto() }
+            val looks = listOf(Palette.LIGHT to "Light", Palette.DARK to "Dark", Palette.SYSTEM to "Same as the phone")
+            val now = looks.firstOrNull { it.first == store.theme }?.second ?: "Same as the phone"
+            row("Light or dark", now) {
+                AlertDialog.Builder(this, Palette.dialogTheme)
+                    .setTitle("Light or dark")
+                    .setSingleChoiceItems(looks.map { it.second }.toTypedArray(), looks.indexOfFirst { it.first == store.theme }) { d, which ->
+                        d.dismiss()
+                        store.theme = looks[which].first
+                        recreate()
+                    }
+                    .setNegativeButton("Close", null)
+                    .show()
+            }
+        }
         row("Favourite apps", "Choose the apps at the bottom of the screen") {
             startActivity(Intent(this, AppsActivity::class.java).putExtra(AppsActivity.PICK_DOCK, true))
         }
@@ -459,7 +528,7 @@ class MainActivity : Activity() {
                 java.text.SimpleDateFormat("EEE 'at' HH:mm", Locale.UK).format(java.util.Date(last))
             row("Refresh reminders", updated) { sync(announce = true) }
         }
-        row(
+        if (!mum) row(
             if (store.isConfigured) "Reminders connection" else "Connect reminders",
             "For the family: website address and key",
         ) { startActivity(Intent(this, SetupActivity::class.java)) }
@@ -516,7 +585,14 @@ class MainActivity : Activity() {
                     setTextColor(MUTED)
                     setPadding(dp(4), dp(40), dp(4), 0)
                 })
-                if (!store.isConfigured) {
+                if (mum) {
+                    list.addView(TextView(this).apply {
+                        text = "To add one, tap the + at the bottom of the screen."
+                        textSize = 13f
+                        setTextColor(MUTED)
+                        setPadding(dp(4), dp(10), dp(4), 0)
+                    })
+                } else if (!store.isConfigured) {
                     list.addView(TextView(this).apply {
                         text = "Reminders are not connected yet. To connect, hold an empty part of the screen " +
                             "and choose Connect reminders."
@@ -862,7 +938,7 @@ class MainActivity : Activity() {
 
     private fun meta(reminder: Reminder): String {
         val parts = mutableListOf<String>()
-        if (reminder.addedBy.isNotBlank()) parts.add("From ${reminder.addedBy.trim()}")
+        if (reminder.addedBy.isNotBlank() && !mum) parts.add("From ${reminder.addedBy.trim()}")
         val time = try {
             val zone = ZoneId.systemDefault()
             val at = Instant.parse(reminder.createdAt).atZone(zone)
@@ -877,7 +953,7 @@ class MainActivity : Activity() {
             null
         }
         if (time != null) parts.add(time)
-        if (reminder.onlyMe) parts.add("Only you can see this")
+        if (reminder.onlyMe && !mum) parts.add("Only you can see this")
         return parts.joinToString(" · ")
     }
 
@@ -997,7 +1073,8 @@ class MainActivity : Activity() {
         }
         panel.addView(notYet, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
 
-        val hold = HoldButton(this)
+        // Dad: open it, then hold for 3 seconds. Mum: open it, then hold for 1 second.
+        val hold = HoldButton(this).apply { if (mum) holdMillis = 1000L }
         val holdParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         )
@@ -1005,7 +1082,7 @@ class MainActivity : Activity() {
         panel.addView(hold, holdParams)
 
         panel.addView(TextView(this).apply {
-            text = "Press and hold for 3 seconds"
+            text = if (mum) "Press and hold for 1 second" else "Press and hold for 3 seconds"
             textSize = 12f
             setTextColor(MUTED)
             gravity = Gravity.CENTER
@@ -1326,7 +1403,8 @@ class MainActivity : Activity() {
             setTextColor(MUTED)
         })
         privateRow.addView(privateWords)
-        panel.addView(privateRow)
+        // Mum's are all on her phone only, so there is nothing to choose.
+        if (!mum) panel.addView(privateRow)
 
         fun add(top: Boolean) {
             val text = words.text.toString().trim()
@@ -1334,12 +1412,12 @@ class MainActivity : Activity() {
                 title.text = "Write something first"
                 return
             }
-            if (onlyMe) store.addPrivate(text, top, showFrom) else store.addPendingAdd(text, top, showFrom)
+            if (onlyMe || mum) store.addPrivate(text, top, showFrom) else store.addPendingAdd(text, top, showFrom)
             dialog.dismiss()
             render(force = true)
             if (!onlyMe) sync()
             val later = if (showFrom.isEmpty()) "" else " It will show from ${dayName(showFrom)}."
-            Toast.makeText(this, (if (onlyMe) "Added, just for you: $text." else "Added: $text.") + later, Toast.LENGTH_LONG).show()
+            Toast.makeText(this, (if (onlyMe && !mum) "Added, just for you: $text." else "Added: $text.") + later, Toast.LENGTH_LONG).show()
         }
         fun bigButton(label: String, fill: Int, ink: Int, action: () -> Unit) = TextView(this).apply {
             text = label
@@ -1384,7 +1462,7 @@ class MainActivity : Activity() {
         dock.removeAllViews()
         val apps = dockApps(this, store)
         // One row of 7. Dad's "Add" button always takes the first place, once reminders are connected.
-        val withAdd = store.isConfigured
+        val withAdd = store.isConfigured || mum
         val cells = if (withAdd) apps.size + 1 else apps.size
         dock.visibility = if (cells == 0) View.GONE else View.VISIBLE
         if (withAdd) {
@@ -1492,7 +1570,7 @@ class MainActivity : Activity() {
 
     private fun favouriteMenu(app: DockApp) {
         val key = app.key ?: return
-        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+        AlertDialog.Builder(this, Palette.dialogTheme)
             .setTitle(app.label)
             .setItems(arrayOf("Remove from the app row", "Add other apps")) { _, which ->
                 when (which) {

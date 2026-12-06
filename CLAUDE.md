@@ -13,10 +13,11 @@ on purpose. Do not restore it.
 | --- | --- | --- |
 | Launcher app | `android/` | Kotlin, no AndroidX, no third-party libraries. minSdk 26, targetSdk 34. |
 | Family page | `web/index.html` | One static file, vanilla JS, no build step. |
+| Mum's app | `android/mum/` | Mum's own launcher (`app.remindershome.mum`): Dad's code built again, all local. See "Mum's app". |
 | Family app | `android/family/` | Android app for the family (`app.remindershome.family`): same features as the family page, same API. |
 | API | `netlify/functions/api.js` | One Netlify function, CommonJS, no dependencies (Node 18 `fetch`). |
 | Table template | `baserow-import.csv` | Imported into Baserow once to create the table. |
-| Installable APKs | `web/reminders-home.apk`, `web/reminders-family.apk` | Served by Netlify so phones can download them. |
+| Installable APKs | `web/reminders-home.apk`, `web/reminders-family.apk`, `web/reminders-mum.apk` | Served by Netlify so phones can download them. |
 
 Data lives in one Baserow table. Every column is plain text: `Text`, `Detail`, `Image` (a photo's web address), `Prominence`
 (`critical` for MISSION CRITICAL; otherwise `normal`, as order sets size; old rows may say `big` / `quiet`), `Position`, `Status` (`active` / `done` / `removed`), `Added by`,
@@ -28,6 +29,21 @@ another day). A row with `Show from` stays off the phone until that day comes (U
 Europe/London), then stays until it is done. They list those under "Waiting for their day" and show "Done today"
 (what Dad finished today, with the time). Repeating reminders were removed on Nick's request (an old `Repeat`
 column is ignored). Rows are read in pages of 200.
+
+## Mum's app
+
+- `android/mum/` has only a build file and a manifest. It compiles `android/app`'s code and pictures again
+  (`sourceSets`), as `app.remindershome.mum`. Code checks `Edition.isMum(context)` (`Palette.kt`) where the two differ.
+- All local: its manifest has no INTERNET permission, so nothing in it can reach the outside world. No Connect
+  reminders, no sync, no WhatsApp, no NEW badges. Every reminder she adds is a private one (`Store.privateReminders`),
+  so it is lost if the app is uninstalled (Nick chose no backup). The "+" shows from the start.
+- Marking done: tap the reminder, then press and hold for 1 second (Dad: 3 seconds).
+- Optional photo across the top third of the home screen (`TopPhoto`, Settings "Photo at the top", hold it to change
+  or remove it). Stored on the phone only.
+- Light or dark (Settings "Light or dark": Light, Dark or Same as the phone, `Store.theme`). Colours come from
+  `Palette` (dark = Dad's graphite; light = warm off-white "morning paper"). Dad's app is always dark.
+- "Search Google" stays: it opens her browser, the app itself sends nothing.
+- Design: the "Mum's Reminders Home: 5 looks" canvas (the five first ideas, and the light and dark screens that were built).
 
 ## How the pieces talk
 
@@ -96,6 +112,7 @@ column is ignored). Rows are read in pages of 200.
 cd android && gradle --no-daemon assembleRelease
 cp app/build/outputs/apk/release/app-release.apk ../web/reminders-home.apk
 cp family/build/outputs/apk/release/family-release.apk ../web/reminders-family.apk
+cp mum/build/outputs/apk/release/mum-release.apk ../web/reminders-mum.apk
 ```
 
 - There is no Gradle wrapper. Use Gradle 8.14.x with AGP 8.5.2 and Kotlin 1.9.24.

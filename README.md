@@ -50,6 +50,17 @@ A home screen for Dad's Android phone that shows up to 7 reminders set by the fa
 
 iPhones use the family web page instead.
 
+### 5. Mum's app (optional, 5 minutes)
+
+Her own home screen with her own reminders. All local: it has no internet permission, connects to nothing, and needs no setup.
+
+1. On her phone, open `https://YOUR-SITE.netlify.app/reminders-mum.apk` in Chrome and install it.
+2. Press Home and pick **My Reminders** as the home app (Always).
+3. Tap the **+** at the bottom to add a reminder. To finish one: tap it, then press and hold for 1 second.
+4. Hold an empty part of the home screen for 3 seconds for Settings: **Photo at the top** and **Light or dark**.
+
+Her reminders are only on her phone: uninstalling the app loses them.
+
 ## How it behaves
 
 - The phone fetches the list every time the home screen appears (unlock, Home button) and every minute while it is showing.

@@ -9,10 +9,16 @@ import android.net.Uri
 import java.io.File
 
 /** The home screen background photo, picked by Dad from his own photos and kept in the app's files. */
-object Background {
+object Background : SavedPhoto("background") {
     const val PICK_ACTION = "app.remindershome.PICK_BACKGROUND"
+}
 
-    private fun file(context: Context) = File(context.filesDir, "background.jpg")
+/** Mum's photo across the top third of her home screen (optional), picked from her own photos. */
+object TopPhoto : SavedPhoto("top-photo")
+
+/** A photo copied from the phone's library into the app's own files, upright and no bigger than the screen. */
+open class SavedPhoto(private val name: String) {
+    private fun file(context: Context) = File(context.filesDir, "$name.jpg")
 
     fun exists(context: Context) = file(context).exists()
 
@@ -53,7 +59,7 @@ object Background {
         val upright = if (degrees == 0f) decoded else
             Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, Matrix().apply { postRotate(degrees) }, true)
 
-        val temp = File(context.filesDir, "background.part")
+        val temp = File(context.filesDir, "$name.part")
         temp.outputStream().use { upright.compress(Bitmap.CompressFormat.JPEG, 88, it) }
         return temp.renameTo(file(context))
     }
