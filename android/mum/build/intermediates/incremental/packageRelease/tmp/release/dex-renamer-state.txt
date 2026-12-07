@@ -1,4 +1,4 @@
-#Sun Dec 06 19:57:17 UTC 2026
+#Mon Dec 07 10:01:21 UTC 2026
 base.0=/home/user/moovingon/android/mum/build/intermediates/dex/release/mergeDexRelease/classes.dex
 path.0=classes.dex
 renamed.0=classes.dex

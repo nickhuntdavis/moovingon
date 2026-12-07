@@ -51,7 +51,7 @@ column is ignored). Rows are read in pages of 200.
 
 ## How the pieces talk
 
-- Phone: `GET /api/device/reminders`, `POST /api/device/reminders` (Dad's own: `text`, `top`, `createdAt`, optional `showFrom`; added by "Dad";
+- Phone: `GET /api/device/reminders`, `POST /api/device/reminders` (Dad's own: `text`, `place` (`top` / `middle` / `bottom`; older phones send `top` true or false), `createdAt`, optional `showFrom`; added by "Dad";
   a bad `showFrom` is dropped, never refused, as the phone retries until accepted;
   a repeat of the same text by Dad within 24 hours is ignored, so retries never double up) and `POST /api/device/complete`, header `X-Device-Key`.
 - New family reminders take `place`: `top` (becomes reminder 1), `middle` (middle of what is on his screen now) or
@@ -90,7 +90,9 @@ column is ignored). Rows are read in pages of 200.
 - Order sets size on the phone: reminders 1 and 2 are large, each in its own colour (1 the day colour, 2 the colour of
   the day three days on, `bigColour`), 3 and 4 medium, 5 to 7 small. Both large ones show their photo.
 - The phone fetches on every resume (unlock, Home button) and every 60 seconds while visible. There is no push or background job.
-- The family's top always wins: Dad's "Put it at the top" goes just under reminder 1 when the family added reminder 1
+- Dad's add panel asks "How important is this?": "More than anything" (top), "Moderately" (the middle of his
+  screen, as the family's `middle`) or "Not critical today" (bottom). None of them makes it mission critical.
+- The family's top always wins: Dad's "More than anything" goes just under reminder 1 when the family added reminder 1
   (`dadTopPosition` in `api.js`; `Store.visible` does the same while his is still on its way). Otherwise his becomes reminder 1.
 - Dad's add panel asks "When do you want to see it?": Now, Tomorrow or "Pick a day…" (`NewReminder.showFrom`). One for a
   later day waits off his screen until that day, private ones included (`Store.visible`).
@@ -142,7 +144,7 @@ cp mum/build/outputs/apk/release/mum-release.apk ../web/reminders-mum.apk
   large clock, reminder cards with no button (tap opens a bottom sheet with the full detail, who added it
   and when, "Not yet, keep it" and the hold-to-confirm control), and a dock ("the app row") of one row of 7: Dad's "Add" button (a dashed amber "+") in the first place once
   reminders are connected, then up to 6 favourite apps (`DOCK_COLUMNS`, `DOCK_SIZE`), icons only (no labels). Sizes were made smaller on
-  Nick's request (clock 52sp, reminder 1 at 20sp, others 15sp and 13sp, icons 40dp). It opens a panel: "What do you want to remember?", then "Put it at the top" or "Put it at the bottom".
+  Nick's request (clock 52sp, reminder 1 at 20sp, others 15sp and 13sp, icons 40dp). It opens a panel: "What do you want to remember?", then "How important is this?": "More than anything", "Moderately" or "Not critical today".
 - The card subtitle is the first line of `Detail`. The sheet shows all of it.
 - The dock defaults to one row of 5 (Phone, WhatsApp, Messages, Camera, Photos), skipping any not installed.
   The "Add" button comes first, then the apps. The family can choose their own from the hidden menu ("Choose dock apps").

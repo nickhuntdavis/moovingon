@@ -277,7 +277,8 @@ exports.handler = async (event) => {
         });
       }
       if (method === 'POST' && path === '/device/reminders') {
-        // Dad adds his own reminder, at the top or the bottom of the list.
+        // Dad adds his own reminder. He answers "How important is this?": `place` 'top' (More than anything),
+        // 'middle' (Moderately) or 'bottom' (Not critical today). Older phones send `top` (true / false) instead.
         const text = String(body.text || '').trim().slice(0, 200);
         if (!text) return json(400, { error: 'The reminder needs some text' });
         const all = await listAll();
@@ -286,7 +287,10 @@ exports.handler = async (event) => {
         const twin = all.find((r) => r.status === 'active' && r.addedBy === 'Dad' && r.text === text &&
           Date.parse(r.createdAt) > since);
         if (twin) return json(200, { ok: true, id: twin.id });
-        const position = body.top ? dadTopPosition(all, new Date()) : nextPosition(all);
+        const place = ['top', 'middle', 'bottom'].includes(body.place) ? body.place : body.top ? 'top' : 'bottom';
+        const now = new Date();
+        const position = place === 'top' ? dadTopPosition(all, now)
+          : place === 'middle' ? positionFor('middle', all, now) : nextPosition(all);
         // The day he chose to see it, if any. A bad or missing one just shows it now: the phone keeps retrying
         // until the server takes it, so this must never refuse.
         let showFrom = '';

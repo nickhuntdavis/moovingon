@@ -1543,13 +1543,13 @@ class MainActivity : Activity() {
         // Mum's are all on her phone only, so there is nothing to choose.
         if (!mum) panel.addView(privateRow)
 
-        fun add(top: Boolean) {
+        fun add(place: String) {
             val text = words.text.toString().trim()
             if (text.isEmpty()) {
                 title.text = "Write something first"
                 return
             }
-            if (onlyMe || mum) store.addPrivate(text, top, showFrom) else store.addPendingAdd(text, top, showFrom)
+            if (onlyMe || mum) store.addPrivate(text, place, showFrom) else store.addPendingAdd(text, place, showFrom)
             dialog.dismiss()
             render(force = true)
             if (!onlyMe) sync()
@@ -1566,12 +1566,25 @@ class MainActivity : Activity() {
             isClickable = true
             setOnClickListener { action() }
         }
-        val topParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
-        topParams.topMargin = dp(14)
-        panel.addView(bigButton("Put it at the top", AMBER, AMBER_INK) { add(top = true) }, topParams)
-        val bottomParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46))
-        bottomParams.topMargin = dp(8)
-        panel.addView(bigButton("Put it at the bottom", TEXT, BG) { add(top = false) }, bottomParams)
+        // How important it is sets where it goes: the top (still under the family's reminder 1), the middle of his
+        // screen, or the bottom.
+        panel.addView(TextView(this).apply {
+            text = "How important is this?"
+            textSize = 14f
+            typeface = medium
+            setTextColor(TEXT)
+            setPadding(0, dp(14), 0, 0)
+        })
+        fun answer(label: String, fill: Int, ink: Int, place: String) {
+            val button = bigButton(label, fill, ink) { add(place) }
+            if (place == "bottom") button.background = rounded(TILE, HANDLE, 15f)
+            panel.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).also {
+                it.topMargin = dp(8)
+            })
+        }
+        answer("More than anything", AMBER, AMBER_INK, "top")
+        answer("Moderately", TEXT, BG, "middle")
+        answer("Not critical today", TILE, TEXT, "bottom")
         val cancel = TextView(this).apply {
             text = "Cancel"
             textSize = 14f

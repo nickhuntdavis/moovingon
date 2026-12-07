@@ -31,10 +31,23 @@ data class Reminder(
 )
 
 /**
- * A reminder Dad typed himself, waiting to be sent. [top]: he chose to put it at the top of the list. [showFrom]: the
- * day he wants to see it from ("YYYY-MM-DD"), or "" for now.
+ * A reminder Dad typed himself, waiting to be sent. [place]: where it goes, from his answer to "How important is
+ * this?": "top" (More than anything), "middle" (Moderately) or "bottom" (Not critical today). [showFrom]: the day he
+ * wants to see it from ("YYYY-MM-DD"), or "" for now.
  */
-data class NewReminder(val text: String, val top: Boolean, val createdAt: String, val showFrom: String = "") {
+data class NewReminder(val text: String, val place: String, val createdAt: String, val showFrom: String = "") {
+    val top: Boolean get() = place == "top"
+
+    companion object {
+        /** Read back from the phone's storage. Older ones only said whether it went at the top. */
+        fun from(o: JSONObject) = NewReminder(o.getString("text"),
+            o.optString("place").ifEmpty { if (o.optBoolean("top")) "top" else "bottom" },
+            o.getString("createdAt"), o.optString("showFrom"))
+    }
+
+    fun toJson(): JSONObject = JSONObject().put("text", text).put("place", place).put("top", top)
+        .put("createdAt", createdAt).put("showFrom", showFrom)
+
     /** Whether its day has come (always, if he did not choose one). */
     val isDue: Boolean get() = showFrom.isEmpty() || showFrom <= java.time.LocalDate.now().toString()
 }
@@ -174,13 +187,13 @@ class Store(context: Context) {
             val array = JSONArray(prefs.getString("pendingAdds", "[]") ?: "[]")
             return (0 until array.length()).map {
                 val o = array.getJSONObject(it)
-                NewReminder(o.getString("text"), o.optBoolean("top"), o.getString("createdAt"), o.optString("showFrom"))
+                NewReminder.from(o)
             }
         }
         set(value) {
             val array = JSONArray()
             value.forEach {
-                array.put(JSONObject().put("text", it.text).put("top", it.top).put("createdAt", it.createdAt).put("showFrom", it.showFrom))
+                array.put(it.toJson())
             }
             prefs.edit().putString("pendingAdds", array.toString()).apply()
         }
@@ -194,20 +207,20 @@ class Store(context: Context) {
             val array = JSONArray(prefs.getString("private", "[]") ?: "[]")
             return (0 until array.length()).map {
                 val o = array.getJSONObject(it)
-                NewReminder(o.getString("text"), o.optBoolean("top"), o.getString("createdAt"), o.optString("showFrom"))
+                NewReminder.from(o)
             }
         }
         set(value) {
             val array = JSONArray()
             value.forEach {
-                array.put(JSONObject().put("text", it.text).put("top", it.top).put("createdAt", it.createdAt).put("showFrom", it.showFrom))
+                array.put(it.toJson())
             }
             prefs.edit().putString("private", array.toString()).apply()
         }
 
     @Synchronized
-    fun addPrivate(text: String, top: Boolean, showFrom: String = "") {
-        privateReminders = privateReminders + NewReminder(text, top, Instant.now().toString(), showFrom)
+    fun addPrivate(text: String, place: String, showFrom: String = "") {
+        privateReminders = privateReminders + NewReminder(text, place, Instant.now().toString(), showFrom)
     }
 
     @Synchronized
@@ -216,8 +229,8 @@ class Store(context: Context) {
     }
 
     @Synchronized
-    fun addPendingAdd(text: String, top: Boolean, showFrom: String = "") {
-        pendingAdds = pendingAdds + NewReminder(text, top, Instant.now().toString(), showFrom)
+    fun addPendingAdd(text: String, place: String, showFrom: String = "") {
+        pendingAdds = pendingAdds + NewReminder(text, place, Instant.now().toString(), showFrom)
     }
 
     @Synchronized
@@ -238,7 +251,8 @@ class Store(context: Context) {
                 n to Reminder(-(1000 + i), n.text, "", "normal", "Dad", n.createdAt, onlyMe = true, showFrom = n.showFrom)
             }).filter { it.first.isDue }.sortedBy { it.first.createdAt }
         val top = mine.filter { it.first.top }.map { it.second }.reversed()
-        val bottom = mine.filter { !it.first.top }.map { it.second }
+        val middle = mine.filter { it.first.place == "middle" }.map { it.second }
+        val bottom = mine.filter { it.first.place != "top" && it.first.place != "middle" }.map { it.second }
         // The family's choice of top always wins: if their reminder is first, his "top" ones go just under it.
         val theirs = cached.filter { it.id !in done }
         val familyFirst = theirs.firstOrNull { it.prominence != "critical" }?.takeIf { !it.addedBy.equals("Dad", ignoreCase = true) }
@@ -246,8 +260,12 @@ class Store(context: Context) {
             val at = theirs.indexOf(familyFirst) + 1
             theirs.take(at) + top + theirs.drop(at) + bottom
         }
+        // "Moderately" ones go in the middle of what is on his screen.
+        val shown = list.take(MAX_ON_SCREEN)
+        val at = maxOf(1, shown.size / 2).coerceAtMost(list.size)
+        val placed = if (middle.isEmpty()) list else list.take(at) + middle + list.drop(at)
         // Mission critical ones always come first.
-        return (list.filter { it.prominence == "critical" } + list.filter { it.prominence != "critical" }).take(MAX_ON_SCREEN)
+        return (placed.filter { it.prominence == "critical" } + placed.filter { it.prominence != "critical" }).take(MAX_ON_SCREEN)
     }
 }
 
@@ -294,7 +312,7 @@ object Api {
         val connection = open(store, "/reminders", "POST")
         try {
             connection.doOutput = true
-            val body = JSONObject().put("text", reminder.text).put("top", reminder.top)
+            val body = JSONObject().put("text", reminder.text).put("top", reminder.top).put("place", reminder.place)
                 .put("createdAt", reminder.createdAt).put("showFrom", reminder.showFrom).toString()
             connection.outputStream.use { it.write(body.toByteArray()) }
             return connection.responseCode == 200
